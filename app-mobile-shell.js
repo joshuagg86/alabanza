@@ -36,6 +36,8 @@ function showPads(){
   const all=document.createElement('button');all.id='mobilePadDownloadAll';all.className='mobile-pad-secondary';all.type='button';all.textContent='Descargar todos';$('mobilePadDownload').after(all);
   const progress=document.createElement('progress');progress.id='padDownloadProgress';progress.max=12;progress.hidden=true;all.after(progress);
   all.onclick=downloadAll;
+  const actions=document.createElement('div');actions.className='pad-library-actions';$('mobilePadPlay').before(actions);actions.append($('mobilePadPlay'),$('mobilePadDownload'),all);
+  panel.querySelector('.mobile-pad-main').append($('mobilePadGrid'));
   window.AlabanzaPadStudio?.mount(panel.querySelector('.mobile-pad-main'), 'library');
   updatePad();return panel;
 }
