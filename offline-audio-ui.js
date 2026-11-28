@@ -49,8 +49,8 @@
      }
    }catch(_){container.textContent='No fue posible consultar las descargas.';}
  }
- function closeDownloads(scroll=true){const p=$('offlineAudioPanel');if(p)p.hidden=true;$('viewList')?.classList.remove('show-downloads');if(scroll)window.scrollTo(0,0);}
- async function showDownloads(){window.AlabanzaMobile?.stopPad();panel().hidden=false;$('viewList').classList.add('show-downloads');window.scrollTo(0,0);await render();}
+ function closeDownloads(scroll=true){const p=$('offlineAudioPanel');if(p)p.hidden=true;$('viewList')?.classList.remove('show-downloads');if(scroll){window.AlabanzaMobile?.selectTab(typeof tabActual==='string'?tabActual:'home');window.scrollTo(0,0);}}
+ async function showDownloads(){window.AlabanzaMobile?.stopPad();panel().hidden=false;$('viewList').classList.remove('mobile-show-pads');$('viewList').classList.add('show-downloads');window.scrollTo(0,0);await render();}
  function init(){
    const pad=$('padCapsule');
    if(pad&&!$('downloadSelectedPad')){
