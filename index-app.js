@@ -1768,9 +1768,10 @@ async function playPadFile(key) {
         console.error("Error en Pad:", error);
         stopPadSmoothly();
         const textBtn = document.getElementById('padTriggerBtn');
-        if(textBtn) textBtn.innerText = navigator.onLine ? "Reintentar" : "Sin conexión";
         isPadOn = false;
         syncPadTransport();
+        if(textBtn) textBtn.title = navigator.onLine ? 'No se pudo cargar el pad. Inténtalo de nuevo.' : 'Sin conexión. Descarga el pad primero.';
+        if(typeof mostrarToastLector==='function')mostrarToastLector(navigator.onLine?'No se pudo cargar el pad':'Sin conexión. Descarga el pad primero.');
     }
 }
 
@@ -2199,6 +2200,8 @@ function toggleVolPopup(popupId) {
             if (rack) {
                 const open=rack.classList.toggle('show-rack');
                 document.getElementById('btnToggleAudio')?.setAttribute('aria-expanded',String(open));
+                solicitarAjusteBateria();
+                setTimeout(()=>{if(document.getElementById('viewSong').style.display!=='none')solicitarAjusteBateria();},320);
             }
         }
 
