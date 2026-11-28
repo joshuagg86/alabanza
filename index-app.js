@@ -1495,13 +1495,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
             
-            // 2. Cerrar Módulo Audio Rack (Pads/Metrónomo) si hacen clic afuera
-            if (rack && rack.classList.contains('show-rack')) {
-                if (!rack.contains(event.target) && (!btnToggle || !btnToggle.contains(event.target))) {
-                    rack.classList.remove('show-rack');
-                }
-            }
-            
+            // The desktop rack stays open while reading or navigating.
             // 3. Cerrar popups de volumen al hacer click fuera
             if (!event.target.closest('.vol-toggle-container')) {
                 document.querySelectorAll('.vol-popup').forEach(p => p.classList.remove('show'));
@@ -1658,37 +1652,25 @@ function normalizarTonoPad(tone){
     const flats={'C#':'Db','D#':'Eb','F#':'Gb','G#':'Ab','A#':'Bb','Cb':'B','Fb':'E','E#':'F','B#':'C'};
     return flats[root]||root;
 }
-function togglePad() { 
-    initAudio(); // ¡Faltaba esto! Es lo que "despierta" el motor de audio
-    isPadOn = !isPadOn; 
-    const capsule = document.getElementById('padCapsule'); 
-    const btn = document.getElementById('padTriggerBtn');
-    const select = document.getElementById('padKeySelect');
-
-    if(isPadOn) { 
-        capsule.classList.add('active'); 
-        currentPadKey = select.value; // ¡Faltaba asignar el tono antes de tocar!
-        // Mostramos el texto visual de la opción (C#)
-        btn.innerHTML = select.options[select.selectedIndex].text;
-        playPadFile(currentPadKey); 
-    } else { 
-        capsule.classList.remove('active'); 
-        // Volvemos al ícono cuando se apaga
-        btn.innerHTML = '<i class="fas fa-music"></i>';
-        stopPadSmoothly(); 
-    } 
+function syncPadTransport(){
+    const btn=document.getElementById('padTriggerBtn'), capsule=document.getElementById('padCapsule');
+    if(!btn)return;
+    btn.setAttribute('aria-pressed',String(isPadOn));
+    btn.innerHTML=isPadOn?'<i class="fas fa-stop" aria-hidden="true"></i><span>Detener pad</span>':'<i class="fas fa-play" aria-hidden="true"></i><span>Activar pad</span>';
+    capsule?.classList.toggle('active',isPadOn);
 }
-
-function manualPadChange(k) { 
-    currentPadKey = k;
+function togglePad(){
+    initAudio();
+    isPadOn=!isPadOn;
+    syncPadTransport();
+    if(isPadOn){currentPadKey=document.getElementById('padKeySelect').value;void playPadFile(currentPadKey);}
+    else stopPadSmoothly();
+}
+function manualPadChange(k){
+    currentPadKey=k;
     void primePadLocal(k).catch(()=>{});
-    const btn = document.getElementById('padTriggerBtn');
-    const select = document.getElementById('padKeySelect');
-
-    if(isPadOn) { 
-        btn.innerHTML = select.options[select.selectedIndex].text;
-        playPadFile(k); 
-    } 
+    if(isPadOn)void playPadFile(k);
+    syncPadTransport();
 }
 /* ===========================================================
    MOTOR DE AUDIO OPTIMIZADO (CACHE & QUICK CROSSFADE)
@@ -1788,7 +1770,7 @@ async function playPadFile(key) {
         const textBtn = document.getElementById('padTriggerBtn');
         if(textBtn) textBtn.innerText = navigator.onLine ? "Reintentar" : "Sin conexión";
         isPadOn = false;
-        document.getElementById('padCapsule').classList.remove('active');
+        syncPadTransport();
     }
 }
 
@@ -1898,16 +1880,8 @@ function toggleVolPopup(popupId) {
             const selectPad = document.getElementById('padKeySelect');
             if(selectPad) selectPad.value = tonoPad;
             
-            // Sincronizar texto visual y audio si cambiamos de canción
-            const padBtn = document.getElementById('padTriggerBtn');
-            if (isPadOn) {
-                if(padBtn) padBtn.innerHTML = selectPad.options[selectPad.selectedIndex].text;
-                playPadFile(tonoPad);
-            } else {
-                if(padBtn) padBtn.innerHTML = '<i class="fas fa-music"></i>';
-            }
-            
-            // One request per song change.
+            syncPadTransport();
+            if(isPadOn)void playPadFile(tonoPad);
         }
 
        function volverALista() {
@@ -1925,6 +1899,7 @@ function toggleVolPopup(popupId) {
             // NUEVO: Asegura quitar la clase al salir
             const rack = document.getElementById('audioDock');
             if (rack) rack.classList.remove('show-rack');
+            document.getElementById('btnToggleAudio')?.setAttribute('aria-expanded','false');
 
             document.getElementById('audioDock').classList.remove('visible');
             document.body.classList.remove('audio-dock-open');
@@ -1940,18 +1915,6 @@ function toggleVolPopup(popupId) {
             window.history.pushState({ path: urlLimpia }, '', urlLimpia);
         }
 
-        // NUEVO: Evento para cerrar de manera inteligente el Rack si el músico toca la letra
-        document.addEventListener('DOMContentLoaded', () => {
-            const songContent = document.getElementById('songContent');
-            if (songContent) {
-                songContent.addEventListener('click', () => {
-                    const rack = document.getElementById('audioDock');
-                    if (rack && rack.classList.contains('show-rack')) {
-                        rack.classList.remove('show-rack');
-                    }
-                });
-            }
-        });
         // Variable global para saber si creamos o editamos
         let rolEditandoId = null;
 
@@ -2234,7 +2197,8 @@ function toggleVolPopup(popupId) {
             if (event) event.stopPropagation();
             const rack = document.getElementById('audioDock');
             if (rack) {
-                rack.classList.toggle('show-rack');
+                const open=rack.classList.toggle('show-rack');
+                document.getElementById('btnToggleAudio')?.setAttribute('aria-expanded',String(open));
             }
         }
 
