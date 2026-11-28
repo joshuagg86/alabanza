@@ -6,15 +6,15 @@
    let p=$('offlineAudioPanel');if(p)return p;
    p=document.createElement('section');p.id='offlineAudioPanel';
    p.className='offline-lyrics-panel';p.hidden=true;p.setAttribute('aria-label','Descargas de audio');
-   p.innerHTML='<div class="offline-lyrics-head"><div><small>DISPONIBLE SIN CONEXIÓN</small><h2>Mis descargas</h2><p>Gestiona tus pads y pistas de ensayo guardados en este celular.</p></div><button type="button" id="offlineAudioClose" aria-label="Cerrar descargas">✕</button></div><div id="offlineAudioStatus" role="status"></div><section id="offlineAudioLibrary"><h3>Pads y canciones</h3><p id="offlineStorageUsage" aria-live="polite"></p><div id="offlineAudioItems"></div></section>';
-   document.body.appendChild(p);
-   $('offlineAudioClose').addEventListener('click',()=>p.hidden=true);
+   p.innerHTML='<div class="offline-lyrics-head"><div><small>DISPONIBLE SIN CONEXIÓN</small><h2>Mis descargas</h2><p>Gestiona tus pads y pistas de ensayo guardados en este dispositivo.</p></div><button type="button" id="offlineAudioClose" aria-label="Regresar"><i class="fas fa-arrow-left" aria-hidden="true"></i> Regresar</button></div><div id="offlineAudioStatus" role="status"></div><section id="offlineAudioLibrary"><h3>Pads y canciones</h3><p id="offlineStorageUsage" aria-live="polite"></p><div id="offlineAudioItems"></div></section>';
+   $('viewList').appendChild(p);
+   $('offlineAudioClose').addEventListener('click',()=>closeDownloads());
    return p;
  }
  function notify(text){const el=$('offlineAudioStatus');if(el)el.textContent=text;}
  async function render(){
    panel();
-   const container=$('offlineAudioItems');container.textContent='Cargando descargas…';
+   const container=$('offlineAudioItems');container.innerHTML='<div class="premium-skeleton"></div><div class="premium-skeleton"></div>';
    try{
      const uid=window.firebase?.auth?.().currentUser?.uid;
      const entries=await window.AlabanzaAudioOffline.entries(uid);
@@ -49,7 +49,8 @@
      }
    }catch(_){container.textContent='No fue posible consultar las descargas.';}
  }
- async function showDownloads(){panel().hidden=false;await render();}
+ function closeDownloads(scroll=true){const p=$('offlineAudioPanel');if(p)p.hidden=true;$('viewList')?.classList.remove('show-downloads');if(scroll)window.scrollTo(0,0);}
+ async function showDownloads(){window.AlabanzaMobile?.stopPad();panel().hidden=false;$('viewList').classList.add('show-downloads');window.scrollTo(0,0);await render();}
  function init(){
    const pad=$('padCapsule');
    if(pad&&!$('downloadSelectedPad')){
@@ -69,7 +70,7 @@
      });
      pad.parentElement?.appendChild(button);
    }
-   window.AlabanzaAudioOfflineUI={render,showDownloads};
+   window.AlabanzaAudioOfflineUI={render,showDownloads,closeDownloads};
    window.addEventListener('alabanza:audio-library-changed',()=>{
      if(!$('offlineAudioPanel')?.hidden)void render();
    });
