@@ -166,6 +166,7 @@ function init(){
     currentTab=tab;sync();window.scrollTo({top:0,behavior:'instant'});
   }
   const sync=()=>{
+    $('tabPads')?.classList.toggle('active',list.classList.contains('mobile-show-pads'));
     const login=$('loginModal'),reader=$('viewSong');
     const authenticated=login&&getComputedStyle(login).display==='none';
     const viewingSong=reader&&getComputedStyle(reader).display!=='none'&&!reader.hidden;
