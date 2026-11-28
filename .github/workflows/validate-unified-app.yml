@@ -1,0 +1,33 @@
+name: Validate unified app
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/personal-chords-unified]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check
+        run: |
+          for f in *.js scripts/*.mjs; do node --check "$f"; done
+      - run: npm install
+      - run: npm run build
+      - name: Validate local app shell
+        run: |
+          test -f www/index.html
+          test -f www/live-update.js
+          test -f www/vendor/firebase-auth-compat.js
+          grep -F "publicKey" www/live-update-config.js
+      - name: Test manifest signing
+        run: |
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /tmp/test-key.pem
+          printf 'test bundle' >/tmp/test-bundle.zip
+          ALABANZA_UPDATE_PRIVATE_KEY="$(cat /tmp/test-key.pem)" npm run update:sign -- /tmp/test-bundle.zip 1.0.1 /tmp/test-manifest.json
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {verify,createPublicKey,createHash} from "node:crypto"; const m=JSON.parse(readFileSync("/tmp/test-manifest.json")); const bytes=Buffer.from(m.payload,"base64"); if(!verify("sha256",bytes,createPublicKey(readFileSync("/tmp/test-key.pem")),Buffer.from(m.signature,"base64")))process.exit(1); if(JSON.parse(bytes).checksum!==createHash("sha256").update(readFileSync("/tmp/test-bundle.zip")).digest("hex"))process.exit(1);'

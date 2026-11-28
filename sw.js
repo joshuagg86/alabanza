@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alabanza-v34';
+const CACHE_NAME = 'alabanza-v45';
 
 // Generamos la lista de pads automáticamente
 const PADS = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'].map(t => `./pads/${t}.mp3`);
@@ -6,6 +6,21 @@ const PADS = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'].map(t => `./
 const urlsToCache = [
   './',
   './index.html',
+  './app-mobile-theme.css',
+  './app-mobile-theme.js',
+  './app-mobile-shell.css',
+  './app-mobile-shell.js',
+  './offline-lyrics.css',
+  './offline-lyrics.js',
+  './offline-audio.js',
+  './offline-audio-ui.js',
+  './offline-audio-ui.css',
+  './mobile-reader-compact.css',
+  './mobile-reader-compact.js',
+  './mobile-music-bar.js',
+  './live-update-config.js',
+  './live-update.js',
+  './mobile-music-bar.css',
   './style.css',
   './ux.css',
   './reader.css',

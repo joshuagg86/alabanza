@@ -19,8 +19,16 @@
         const activeUser = firebase.auth().currentUser;
         if (!activeUser) throw new Error('Inicia sesión para acceder al audio.');
         const token = await activeUser.getIdToken();
-        const response = await fetch(cloudConfig().url + '/functions/v1/rehearsal-audio?song=' + encodeURIComponent(identifier), {
-            cache:'no-store', headers:{Authorization:'Bearer '+token, apikey:cloudConfig().publishableKey || ''} });
+        let response;
+        if(!navigator.onLine)throw new Error('Sin conexión');
+        try {
+            response = await fetch(cloudConfig().url + '/functions/v1/rehearsal-audio?song=' + encodeURIComponent(identifier), {
+                cache:'no-store', headers:{Authorization:'Bearer '+token, apikey:cloudConfig().publishableKey || ''} });
+        } catch(error) {
+            if(!navigator.onLine || /Failed to fetch|NetworkError|fetch failed/i.test(String(error.message||error)))
+                throw new Error('Sin conexión');
+            throw new Error('No se pudo conectar con el servicio de audio.');
+        }
         if (!response.ok) {
             const body = await response.json().catch(() => ({}));
             throw new Error(body.detail || 'No se pudo cargar el audio compartido.');
@@ -41,7 +49,19 @@
                 if (result.ready || !cloudEnabled()) return result;
             } catch (error) { if (!cloudEnabled()) throw error; }
         }
-        if (cloudEnabled()) return cloudStatus(identifier);
+        if (cloudEnabled()) {
+            const saved = await window.AlabanzaAudioOffline?.getSong(firebase.auth().currentUser?.uid, identifier);
+            if (saved && (!navigator.onLine || window.Capacitor?.isNativePlatform?.()))
+                return { ready:true,state:'listo',cloud:false,localOffline:true,
+                    version:saved.version,stems:saved.stems,frames:saved.frames,sampleRate:saved.sampleRate };
+            try { return await cloudStatus(identifier); }
+            catch (error) {
+                const cached = await window.AlabanzaAudioOffline?.getSong(firebase.auth().currentUser?.uid, identifier);
+                if (cached) return { ready:true,state:'listo',cloud:false,localOffline:true,
+                    version:cached.version,stems:cached.stems,frames:cached.frames,sampleRate:cached.sampleRate };
+                throw error;
+            }
+        }
         throw new Error('El audio compartido aún no está configurado.');
     }
     function message(text, error = false) {
@@ -69,10 +89,36 @@
     }
     function openPanel(value) {
         opened = value;
-        el('rehearsalPanel').hidden = !value;
+        const sheet=el('rehearsalPanel');
+        let backdrop=el('rehearsalBackdrop');
+        if(!backdrop){
+            backdrop=document.createElement('div');
+            backdrop.id='rehearsalBackdrop';
+            backdrop.className='rehearsal-backdrop';
+            backdrop.hidden=true;
+            backdrop.addEventListener('click',()=>openPanel(false));
+            document.body.appendChild(backdrop);
+        }
+        // Moving the modal to body avoids the reader's stacking context blurring it.
+        // Reattach to reader when closed so the desktop split layout remains unchanged.
+        const mobile=window.matchMedia('(max-width:767px)').matches;
+        if(value&&mobile&&!sheet.dataset.modalMounted){
+            sheet._originalParent=sheet.parentNode;
+            sheet._originalNext=sheet.nextSibling;
+            document.body.appendChild(sheet);
+            sheet.dataset.modalMounted='true';
+        }
+        sheet.hidden=!value;
+        backdrop.hidden=!value;
+        if(!value&&sheet.dataset.modalMounted){
+            if(sheet._originalParent)sheet._originalParent.insertBefore(sheet,sheet._originalNext);
+            delete sheet.dataset.modalMounted;
+        }
         el('rehearsalToggle').setAttribute('aria-expanded', String(value));
-        el('viewSong').classList.toggle('mixer-open', value);
-        if (value) { paint(); if (!status?.ready) refresh(); }
+        el('viewSong').classList.toggle('mixer-open', value&&!mobile);
+        document.body.classList.toggle('rehearsal-modal-open',value);
+        // Closing the sheet never pauses or disposes the music.
+        if(value){paint();if(!status?.ready)refresh();}
         window.dispatchEvent(new Event('resize'));
     }
     function paint() {
@@ -82,8 +128,25 @@
         el('rehearsalUpload').textContent = uploading ? 'Subiendo canción…' : ['pendiente', 'procesando'].includes(status?.state) ? 'Separando instrumentos…' : status?.ready ? 'Reemplazar audio' : 'Subir y separar';
         el('rehearsalEntry').setAttribute('aria-busy', String(busy));
         el('rehearsalRefresh').disabled = uploading;
-        el('rehearsalPlay').disabled = !status?.ready || loading;
-        el('rehearsalPlay').textContent = engine?.playing ? 'Pausar' : engine ? 'Reproducir' : 'Cargar y reproducir';
+        const download=el('rehearsalOfflineDownload');
+        if(download){
+            download.hidden=!song||!cloudEnabled();
+            download.disabled=download.dataset.saved==='true'||download.dataset.downloading==='true';
+            if(download.dataset.saved==='true'){
+                download.textContent='✓ Pistas descargadas';
+                download.setAttribute('aria-label','Pistas guardadas sin conexión');
+            }else if(!download.disabled){
+                download.textContent='Descargar pistas';
+            }
+        }
+        const transport=el('rehearsalPlay');
+        transport.disabled=!status?.ready;
+        transport.setAttribute('aria-label',engine?.playing?'Pausar':loading?'Preparando pistas':'Reproducir');
+        transport.title=engine?.playing?'Pausar':loading?'Preparando pistas':'Reproducir';
+        transport.innerHTML=engine?.playing
+            ? '<i class="fas fa-pause" aria-hidden="true"></i>'
+            : '<i class="fas fa-play" aria-hidden="true"></i>';
+        transport.setAttribute('aria-busy',String(loading));
         el('rehearsalChannels').disabled = !engine || loading;
         el('rehearsalTimeline').disabled = !engine || loading;
         el('rehearsalBack').disabled = !engine || loading;
@@ -92,7 +155,7 @@
         el('rehearsalReset').disabled = !engine || loading;
         el('rehearsalPublish').hidden = !local || !admin() || !status?.ready || status?.cloud || !['error','sin_configurar'].includes(status?.cloudState);
         const cloudLabels = {pendiente:'Preparando subida automática…',subiendo:'Subiendo a la nube…',publicado:'Disponible para el grupo',error:'Audio local listo · subida pendiente'};
-        el('rehearsalLocation').textContent = status?.cloud ? 'Audio compartido · nube' : cloudLabels[status?.cloudState] || 'Prueba local · este Mac';
+        el('rehearsalLocation').textContent = status?.localOffline ? 'Descargado · sin conexión' : status?.cloud ? 'Audio compartido · nube' : status?.cloudState ? (cloudLabels[status.cloudState] || 'Audio pendiente') : cloudEnabled() && !local ? 'Audio privado · esperando conexión' : 'Prueba local · este Mac';
         names.forEach(([name]) => { el('mix-channel-' + name).hidden = Boolean(status?.ready && !available().includes(name)); });
         Array.from(el('rehearsalPreset').options).forEach(option => {
             const instrument = option.value.split(':')[1];
@@ -112,6 +175,10 @@
             if (current !== generation || uploading) return;
             if (status?.version && next.version !== status.version) releaseAudio();
             status = next;
+            const downloaded=await window.AlabanzaAudioOffline?.getSong(firebase.auth().currentUser?.uid,song.id);
+            if(current!==generation)return;
+            const download=el('rehearsalOfflineDownload');
+            if(download)download.dataset.saved=String(Boolean(downloaded));
             if (next.error) message(next.error, true);
             else if (next.state === 'procesando' || next.state === 'pendiente') message('Puedes seguir leyendo. El audio se guarda cuando finalice la separación.');
             else if (!loading) message(next.ready
@@ -119,12 +186,13 @@
                 : admin() ? 'Sube el audio original. Separaremos voz, guitarra, bajo, teclado y batería.'
                     : 'Un administrador puede añadir el audio de esta canción.');
             paint();
+            if (next.localOffline && !engine && !loading && !preparePromise)void prepareAudio().catch(()=>{});
             if (['pendiente', 'procesando'].includes(next.state) || ['pendiente','subiendo'].includes(next.cloudState)) timer = setTimeout(refresh, 2500);
         } catch (error) {
             if (current !== generation || uploading) return;
-            message(error.message, true);
+            message(!navigator.onLine?'Sin conexión':error.message, true);
             paint();
-            el('rehearsalSummary').textContent = local ? 'Servicio local sin conectar' : 'Disponible en pruebas locales';
+            el('rehearsalSummary').textContent = local ? 'Servicio local sin conectar' : 'No se pudo consultar el audio en la nube';
         }
     }
     function releaseAudio() {
@@ -159,17 +227,18 @@
         if (engine.playing && engine.position >= engine.duration) { engine.pause(); paint(); }
         frame = requestAnimationFrame(tick);
     }
-    async function play() {
-        const current = generation;
-        try {
-            if (engine?.playing) { engine.pause(); paint(); return; }
-            if (!engine) {
+    let preparePromise=null;
+    async function prepareAudio(){
+        if(engine)return;
+        if(preparePromise)return preparePromise;
+        if(!status?.ready||!song)return;
+        const current=generation;
+        preparePromise=(async()=>{
                 if (!status?.ready || loading) return;
                 loading = true;
                 controller = new AbortController();
-                // Create/resume in the user gesture; buffers are loaded only on demand.
+                // Prepare decoded buffers without starting playback.
                 engine = new window.RehearsalEngine();
-                await engine.context.resume();
                 if (current !== generation) return;
                 if (status.cloud && status.expiresAt < Date.now()+120000) {
                     const renewed = await cloudStatus(song.id);
@@ -185,7 +254,11 @@
                 for (const [name, label] of activeNames) {
                     message('Cargando ' + label.toLowerCase() + '… ' + (buffers.length + 1) + ' de ' + activeNames.length);
                     let response;
-                    if (status.cloud) {
+                    if (status.localOffline) {
+                        const entry = await window.AlabanzaAudioOffline?.getSong(firebase.auth().currentUser?.uid,activeSong);
+                        if (!entry || entry.version !== version || !entry.tracks?.[name]) throw new Error('La pista local no está disponible.');
+                        response = new Response(entry.tracks[name]);
+                    } else if (status.cloud) {
                         const address = new URL(status.files[name]);
                         if (address.origin !== cloudConfig().url || !address.pathname.startsWith('/storage/v1/object/sign/')) throw new Error('Referencia de audio no válida.');
                         response = await fetch(address.href,{signal:controller.signal,cache:'no-store'});
@@ -232,15 +305,35 @@
                 el('rehearsalDuration').textContent = format(engine.duration);
                 mix();
                 tick();
+                message('Pistas listas para reproducir.');
+                paint();
+
+        })().catch(error=>{
+            if(current===generation){
+                releaseAudio();
+                message(error.name==='AbortError'?'Preparación cancelada.':error.message||'No se pudieron preparar las pistas.',true);
+                paint();
             }
+            throw error;
+        }).finally(()=>{preparePromise=null;});
+        return preparePromise;
+    }
+    async function play(){
+        const current=generation;
+        try{
+            if(engine?.playing){engine.pause();paint();return;}
+            if(!engine){
+                if(!status?.ready)return;
+                if(!preparePromise)void prepareAudio();
+                if(preparePromise)await preparePromise;
+            }
+            if(!engine||current!==generation)return;
             await engine.play();
-            if (current !== generation) return;
+            if(current!==generation)return;
             message('Las pistas se reproducen juntas. Ajusta tu mezcla.');
             paint();
-        } catch (error) {
-            if (current !== generation) return;
-            releaseAudio();
-            message(error.name === 'AbortError' ? 'Carga cancelada.' : error.message || 'No hay memoria suficiente para cargar las pistas.', true);
+        }catch(error){
+            message(error.message||'No se pudo reproducir.',true);
             paint();
         }
     }
@@ -291,6 +384,49 @@
         try { await request('/songs/'+encodeURIComponent(song.id)+'/publish',{method:'POST'}); await refresh(); }
         catch (error) { message(error.message,true); }
     });
+    const downloadButton=document.createElement('button');
+    downloadButton.type='button';downloadButton.id='rehearsalOfflineDownload';
+    downloadButton.textContent='Descargar pistas';
+    downloadButton.className='offline-save-button';
+    downloadButton.addEventListener('click',async()=>{
+        if(!song || !window.AlabanzaAudioOffline)return;
+        if(downloadButton.disabled)return;
+        downloadButton.dataset.downloading='true';
+        downloadButton.disabled=true;
+        const id=song.id, current=generation;
+        try {
+            if(!navigator.onLine)throw new Error('Sin conexión. Conéctate a internet para descargar pistas.');
+            message('Preparando descarga de audio…');
+            const fresh=await cloudStatus(id);
+            if(current!==generation||id!==song?.id)return;
+            await window.AlabanzaAudioOffline.downloadSong(song,fresh,cloudConfig(),text=>{
+                if(current===generation)message(text);
+            });
+            if(current===generation){
+                downloadButton.dataset.saved='true';
+                downloadButton.textContent='✓ Pistas descargadas';
+                message('Pistas guardadas. Preparando audio para reproducción rápida…');
+                const localEntry=await window.AlabanzaAudioOffline.getSong(firebase.auth().currentUser?.uid,id);
+                if(localEntry&&current===generation){
+                    if(!engine)status={ready:true,state:'listo',cloud:false,localOffline:true,version:localEntry.version,stems:localEntry.stems,frames:localEntry.frames,sampleRate:localEntry.sampleRate};
+                    paint();
+                    if(!engine)void prepareAudio().catch(()=>{});
+                }
+            }
+        }catch(error){if(current===generation)message(!navigator.onLine?'Sin conexión. Conéctate a internet para descargar pistas.':error.message||'Error al descargar pistas.',true);}
+        finally{delete downloadButton.dataset.downloading;paint();}
+    });
+    window.addEventListener('alabanza:audio-library-changed',()=>{
+        const activeSong=song?.id,activeUid=firebase.auth().currentUser?.uid;
+        if(!activeSong||!activeUid)return;
+        void window.AlabanzaAudioOffline.getSong(activeUid,activeSong).then(saved=>{
+            if(song?.id!==activeSong)return;
+            downloadButton.dataset.saved=String(Boolean(saved));
+            paint();
+        }).catch(()=>{});
+    });
+    const reference=el('rehearsalRefresh');
+    reference?.parentElement?.append(downloadButton);
     el('rehearsalPlay').addEventListener('click', play);
     el('rehearsalUpload').addEventListener('click', () => { openPanel(true); el('rehearsalFile').click(); });
     el('rehearsalFile').addEventListener('change', event => upload(event.target.files[0]));
@@ -316,6 +452,7 @@
             this.cerrar(); song = nextSong; user = nextUser;
             el('rehearsalEntry').hidden = false;
             reset(); el('rehearsalPreset').value = 'full';
+            el('rehearsalOfflineDownload').dataset.saved='false';
             el('rehearsalDuration').textContent = '0:00';
             paint(); refresh();
         },
