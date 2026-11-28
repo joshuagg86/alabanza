@@ -14,7 +14,8 @@
       "autoDeletePrevious": false,
       "appReadyTimeout": 30000,
       "statsUrl": "",
-      "resetWhenUpdate": true
+      "resetWhenUpdate": true,
+      "autoDeleteFailed": false
     }
   }
 }
