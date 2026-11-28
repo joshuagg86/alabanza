@@ -428,6 +428,7 @@ document.addEventListener('DOMContentLoaded', () => {
             estadoConexion.listas = {};
             estadoConexion.pendientes = {};
             pausarDesplazamientoLetra();
+            editPersonalChords=false;
             notasLocales = { canciones: {} };
             notasDeLaCancion = {};
             notasConsultadas = false;
@@ -982,11 +983,95 @@ document.addEventListener('DOMContentLoaded', () => {
             return html;
         }
 
+
+        // Personal musical arrangements reuse the existing per-user offline queue.
+        let editPersonalChords = false;
+        const personalChordKey = i => 'acordes_' + i;
+        const chordToken = /\[([^\]]+)\]/g;
+        const validPersonalChord = /^[A-G](?:#|b)?(?:[a-zA-Z0-9+#b()°ø-]*)(?:\/[A-G](?:#|b)?)?$/;
+        function splitPersonalLine(line) {
+            let lyrics='', positions=new Map(), last=0;
+            for(const m of line.matchAll(chordToken)){
+                lyrics+=line.slice(last,m.index);
+                const pos=lyrics.length;
+                positions.set(pos,[...(positions.get(pos)||[]),m[1]]);
+                last=m.index+m[0].length;
+            }
+            lyrics+=line.slice(last);
+            return {lyrics,positions};
+        }
+        function personalLineEditable(line) {
+            return !!line.trim() && [...line.matchAll(chordToken)].every(m=>validPersonalChord.test(m[1]));
+        }
+        function personalLineValue(line,i) {
+            try {
+                const data=JSON.parse(notasDeLaCancion[personalChordKey(i)]||'null');
+                if(data && data.original===line && typeof data.arrangement==='string' &&
+                   !/[<>\r\n]/.test(data.arrangement) &&
+                   splitPersonalLine(data.arrangement).lyrics===splitPersonalLine(line).lyrics &&
+                   [...data.arrangement.matchAll(chordToken)].every(m=>validPersonalChord.test(m[1]))) return data.arrangement;
+            } catch(_) {}
+            return line;
+        }
+        function setPersonalChordMode(value) {
+            editPersonalChords=!!value && !!usuarioActual && !!cancionActual;
+            const btn=document.getElementById('readerPersonalChords');
+            if(btn){btn.setAttribute('aria-pressed',String(editPersonalChords));btn.title=editPersonalChords?'Terminar edición':'Editar mis notas';}
+            const menu=document.getElementById('readerMoreMenu');if(menu)menu.hidden=true;
+            document.getElementById('readerMoreButton')?.setAttribute('aria-expanded','false');
+            if(editPersonalChords) document.body.classList.remove('hide-chords');
+            actualizarBotonAcordes();
+            renderizarLetra();
+        }
+        function openPersonalChordLine(i) {
+            const song=cancionActual?.id, uid=usuarioActual?.uid;
+            const original=(cancionActual?.letraChordPro||'').split('\n')[i];
+            if(!song||!uid||!original||!personalLineEditable(original))return;
+            const {lyrics,positions}=splitPersonalLine(personalLineValue(original,i));
+            const slots=new Set([0,lyrics.length,...positions.keys()]);
+            for(const match of lyrics.matchAll(/\S+/g)) slots.add(match.index);
+            const dialog=document.createElement('dialog');
+            dialog.style.cssText='background:#142238;color:#fff;border:1px solid #40526c;border-radius:18px;padding:18px;width:min(92vw,480px);max-height:80vh;overflow:auto;box-sizing:border-box;z-index:99999';
+            const heading=document.createElement('h3');heading.textContent='Mis notas · línea';dialog.append(heading);
+            const description=document.createElement('p');description.textContent='Escribe notas sobre cada palabra. Separa varias con espacios. Vacío = sin acorde. Se editan en el tono original.';dialog.append(description);
+            const fields=new Map(), ordered=[...slots].sort((a,b)=>a-b);
+            ordered.forEach((pos,k)=>{
+                const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:10px;margin:8px 0';
+                const name=document.createElement('span');name.style.flex='1';name.textContent=lyrics.slice(pos,ordered[k+1]??lyrics.length).trim()|| (pos===lyrics.length?'Final de línea':'Inicio');
+                const input=document.createElement('input');input.type='text';input.autocomplete='off';input.autocapitalize='off';input.spellcheck=false;input.value=(positions.get(pos)||[]).join(' ');input.placeholder='Ej. G A B';input.style.cssText='width:45%;min-width:0;padding:10px;background:#0c1728;color:white;border:1px solid #60718b;border-radius:8px;font-size:16px';fields.set(pos,input);label.append(name,input);dialog.append(label);
+            });
+            const error=document.createElement('p');error.setAttribute('role','alert');error.style.color='#fca5a5';dialog.append(error);
+            const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;margin-top:8px;padding:12px;border:1px solid #526c91;border-radius:10px;background:#203958;color:white;font-size:15px';b.onclick=fn;dialog.append(b);return b;};
+            const active=()=>cancionActual?.id===song&&usuarioActual?.uid===uid&&(cancionActual.letraChordPro||'').split('\n')[i]===original;
+            button('Guardar mis notas',()=>{
+                let arrangement='',last=0;
+                for(const pos of ordered){
+                    const notes=fields.get(pos).value.trim().split(/\s+/).filter(Boolean);
+                    if(notes.some(n=>!validPersonalChord.test(n))){error.textContent='Usa notas como G, F#, Bb, Em o C/E.';return;}
+                    arrangement+=lyrics.slice(last,pos)+notes.map(n=>'['+n+']').join('');last=pos;
+                }
+                arrangement+=lyrics.slice(last);
+                if(active()) guardarNotaEnNube(personalChordKey(i),arrangement===original?null:JSON.stringify({original,arrangement}));
+                dialog.close();
+            }).style.background='#2563eb';
+            button('Restaurar acordes originales',()=>{if(active())guardarNotaEnNube(personalChordKey(i),null);dialog.close();});
+            button('Cancelar',()=>dialog.close());
+            dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+            document.body.append(dialog);dialog.showModal();
+        }
+        document.addEventListener('DOMContentLoaded',()=>{
+            const toolbar=document.querySelector('.reader-toolbar');
+            if(!toolbar)return;
+            const b=document.createElement('button');b.type='button';b.id='readerPersonalChords';b.className='reader-chords';b.title='Editar mis notas';b.setAttribute('aria-label','Editar mis notas');b.setAttribute('aria-pressed','false');b.innerHTML='<i class="fas fa-music" aria-hidden="true"></i>';
+            b.onclick=()=>setPersonalChordMode(!editPersonalChords);toolbar.append(b);
+        });
+
         function renderizarLetra() {
             if (!cancionActual) return;
             pausarDesplazamientoLetra();
             const scrollAnterior = document.getElementById('songContent').scrollTop;
-            let texto = cancionActual.letraChordPro || '';
+            const personalOriginalLines=(cancionActual.letraChordPro||'').split('\n');
+            let texto=personalOriginalLines.map((line,i)=>personalLineEditable(line)?personalLineValue(line,i):line).join('\n');
             if (semitonos !== 0) { 
                 texto = texto.replace(/\[(.*?)\]/g, (m, ac) => { 
                     const p = ac.split('/'); 
@@ -1076,6 +1161,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 let contenidoWrapper = isBottom ? htmlLinea + htmlNota : htmlNota + htmlLinea;
+                if(editPersonalChords && !ocultarLinea && personalLineEditable(personalOriginalLines[idx])){
+                    contenidoWrapper += '<button type="button" style="display:block;margin:4px 0;padding:7px 10px;border:1px solid #45648a;border-radius:8px;color:#93c5fd;background:#172c48" onclick="openPersonalChordLine('+idx+')">Editar notas de esta línea</button>';
+                }
                 bloqueActual += `<div class="line-wrapper" data-index="${idx}" oncontextmenu="return false;">${contenidoWrapper}</div>`;
             });
 
@@ -1756,6 +1844,8 @@ function toggleVolPopup(popupId) {
 
         }
         function actualizarVistaCancion(id) {
+            editPersonalChords=false;
+            document.getElementById('readerPersonalChords')?.setAttribute('aria-pressed','false');
             pausarDesplazamientoLetra();
             if (cancionActual) guardarPreferenciasCancion();
             lecturaContinua = false;
