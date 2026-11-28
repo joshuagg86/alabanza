@@ -1001,9 +1001,10 @@ document.addEventListener('DOMContentLoaded', () => {
             return {lyrics,positions};
         }
         function personalLineEditable(line) {
-            return !!line.trim() && [...line.matchAll(chordToken)].every(m=>validPersonalChord.test(m[1]));
+            return !!line.trim() && !/^\s*(intro|verso|estrofa|coro|precoro|pre-coro|puente|final|interludio|instrumental)\s*\d*\s*[:.]?\s*$/i.test(line) && [...line.matchAll(chordToken)].every(m=>validPersonalChord.test(m[1]));
         }
         function personalLineValue(line,i) {
+            if(!usuarioActual)return line;
             try {
                 const data=JSON.parse(notasDeLaCancion[personalChordKey(i)]||'null');
                 if(data && data.original===line && typeof data.arrangement==='string' &&
@@ -1907,7 +1908,9 @@ function toggleVolPopup(popupId) {
             if (isPadOn) playPadFile(tonoPad);
         }
 
-       function volverALista() { 
+       function volverALista() {
+            editPersonalChords=false;
+            document.getElementById('readerPersonalChords')?.setAttribute('aria-pressed','false'); 
             window.EnsayoMusical?.cerrar();
             pausarDesplazamientoLetra();
             guardarPreferenciasCancion();
