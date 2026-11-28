@@ -81,6 +81,7 @@
    add($('readerChords'),'Mostrar acordes');
    add(reader.querySelector('.reader-size'),'Tamaño de letra');
    add($('btnDirectEdit'),'Editar canción');
+   add($('readerPersonalChords'),'Editar mis notas');
    add($('readerScrollSpeed'),'Velocidad de lectura');
    const rehearsal=$('readerRehearsal');
    rehearsal?.setAttribute('aria-hidden','true');
