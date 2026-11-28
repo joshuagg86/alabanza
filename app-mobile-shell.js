@@ -153,7 +153,7 @@ function init(){
     const authenticated=login&&getComputedStyle(login).display==='none';
     const viewingSong=reader&&getComputedStyle(reader).display!=='none'&&!reader.hidden;
     nav.hidden=!(authenticated&&!viewingSong);
-    service.hidden=!(['playlist','wednesday','rol'].includes(currentTab)&&!viewingSong);
+    service.hidden=!( !list.classList.contains('show-downloads')&&['playlist','wednesday','rol'].includes(currentTab)&&!viewingSong);
     for(const button of service.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.service===currentTab));
     for(const [key,button] of buttons){
       const downloads=list.classList.contains('show-downloads');
