@@ -1,0 +1,37 @@
+/* Premium reader and personal quick access, local storage only. */
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const VERSION='2.1';
+const user=()=>typeof usuarioActual!=='undefined'?usuarioActual:null;
+const song=()=>typeof cancionActual!=='undefined'?cancionActual:null;
+const storageKey=key=>'alabanza_premium_'+(user()?.uid||'anonymous')+'_'+key;
+function read(key,fallback){try{return JSON.parse(localStorage.getItem(storageKey(key)))??fallback;}catch(_){return fallback;}}
+function save(key,value){try{localStorage.setItem(storageKey(key),JSON.stringify(value));return true;}catch(_){return false;}}
+function makeButton(id,label,icon,fn){const b=document.createElement('button');b.type='button';b.id=id;b.className='premium-icon';b.setAttribute('aria-label',label);b.title=label;b.innerHTML='<i class="fas '+icon+'" aria-hidden="true"></i>';b.addEventListener('click',fn);return b;}
+function message(t){if(typeof mostrarToastLector==='function')mostrarToastLector(t);}
+function favorites(){const v=read('favorites',[]);return Array.isArray(v)?v:[];}
+function refreshFavorite(){const b=$('premiumFavorite');if(!b)return;const yes=favorites().includes(song()?.id);b.setAttribute('aria-pressed',String(yes));b.title=yes?'Quitar de favoritos':'Agregar a favoritos';b.setAttribute('aria-label',b.title);}
+function toggleFavorite(){if(!user()||!song())return;const id=song().id,old=favorites(),yes=old.includes(id);if(save('favorites',yes?old.filter(x=>x!==id):[...old,id])){refreshFavorite();message(yes?'Eliminada de favoritos':'Guardada en favoritos');}else message('No se pudo guardar el favorito');}
+function refreshProgress(){const el=$('songContent');if(!el)return;const max=el.scrollHeight-el.clientHeight;const percent=max>1?Math.round(Math.min(1,Math.max(0,el.scrollTop/max))*100):100;const current=$('songStructure')?.querySelector('[aria-current]')?.textContent||'';const i=typeof indiceNavegacion==='number'?indiceNavegacion:-1;const total=typeof listaNavegacionActual!=='undefined'?listaNavegacionActual.length:0;$('premiumReaderPosition').textContent=[i>=0&&total?(i+1)+' de '+total:'Canción',current].filter(Boolean).join(' · ');$('premiumReaderProgress').style.width=percent+'%';$('premiumReaderPercent').textContent=percent+'%';}
+let frame=0;
+function queue(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;refreshProgress();});}
+function focusMode(value){$('viewSong').classList.toggle('premium-focus',value);$('premiumFocus').setAttribute('aria-pressed',String(value));$('premiumFocus').title=value?'Salir de concentración':'Modo concentración';queue();}
+function dialog(title,description){$('premiumDialog')?.remove();const d=document.createElement('dialog');d.id='premiumDialog';const h=document.createElement('h2');h.textContent=title;const p=document.createElement('p');p.textContent=description;const list=document.createElement('div');list.className='premium-list';const close=makeButton('premiumClose','Cerrar','fa-times',()=>d.close());close.textContent='Cerrar';close.classList.add('premium-close');d.append(h,p,list,close);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();return {d,list};}
+function showFavorites(){const ids=favorites();const entries=(typeof todasLasCanciones!=='undefined'?todasLasCanciones:[]).filter(s=>ids.includes(s.id));const {d,list}=dialog('Mis favoritos',entries.length?'Tus canciones guardadas en este dispositivo.':'Marca la estrella dentro de una canción para guardarla aquí.');entries.forEach(s=>{const b=document.createElement('button');b.type='button';b.textContent=s.titulo;const a=document.createElement('small');a.textContent=s.artista||'Sin artista';b.append(a);b.onclick=()=>{d.close();abrirCancion(s.id);};list.append(b);});}
+function showNews(){if(user())save('newsRead',VERSION);const b=$('premiumBell');if(b)b.setAttribute('aria-pressed','false');const {list}=dialog('Novedades · Alabanza '+VERSION,'Avisos de esta versión. No son notificaciones push.');for(const [title,desc] of [['Lector renovado','Progreso, acceso al tono y modo concentración.'],['Mis favoritos','Guarda canciones en este dispositivo.'],['Notas personales','Agrega tus propios acordes sin cambiar la canción compartida.']]){const row=document.createElement('div');const strong=document.createElement('strong');strong.textContent=title;const p=document.createElement('p');p.textContent=desc;row.append(strong,p);list.append(row);}}
+function init(){const reader=$('viewSong'),content=$('songContent'),home=$('viewDashboard');if(!reader||!content||!home)return;
+const status=document.createElement('div');status.id='premiumReaderStatus';status.innerHTML='<span id="premiumReaderPosition">Canción</span><div class="premium-track" aria-hidden="true"><div id="premiumReaderProgress"></div></div><span id="premiumReaderPercent">0%</span><div id="premiumReaderActions"></div>';
+reader.querySelector('.sticky-player-header').after(status);
+const actions=$('premiumReaderActions');actions.append(makeButton('premiumFavorite','Agregar a favoritos','fa-star',toggleFavorite),makeButton('premiumFocus','Modo concentración','fa-expand',()=>focusMode(!reader.classList.contains('premium-focus'))));
+const tone=reader.querySelector('.tone-badge-display');if(tone){tone.setAttribute('role','button');tone.tabIndex=0;tone.setAttribute('aria-label','Cambiar tono');tone.addEventListener('click',e=>toggleTransposer(e));tone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleTransposer(e);}});}
+const tools=document.createElement('div');tools.id='premiumHomeTools';const makeTool=(icon,title,detail,fn)=>{const b=document.createElement('button');b.type='button';b.innerHTML='<i class="fas '+icon+'" aria-hidden="true"></i><span></span><small></small>';b.querySelector('span').textContent=title;b.querySelector('small').textContent=detail;b.onclick=fn;return b;};tools.append(makeTool('fa-star','Favoritos','Tus canciones',showFavorites),makeTool('fa-download','Descargas','Audio offline',()=>window.AlabanzaAudioOfflineUI?.showDownloads()),makeTool('fa-bell','Novedades','Versión '+VERSION,showNews));home.before(tools);
+const header=$('viewList').querySelector('header>div:last-child');header?.prepend(makeButton('premiumBell','Novedades','fa-bell',showNews));
+const updateHome=()=>{tools.hidden=home.style.display==='none'||$('viewList').classList.contains('mobile-show-pads');$('premiumBell')?.setAttribute('aria-pressed',String(!!user()&&read('newsRead','')!==VERSION));};
+new MutationObserver(updateHome).observe(home,{attributes:true,attributeFilter:['style']});new MutationObserver(updateHome).observe($('viewList'),{attributes:true,attributeFilter:['class']});firebase.auth().onAuthStateChanged(updateHome);updateHome();
+content.addEventListener('scroll',queue,{passive:true});new MutationObserver(queue).observe(content,{childList:true});new MutationObserver(queue).observe($('songStructure'),{subtree:true,childList:true,attributes:true,attributeFilter:['aria-current']});window.addEventListener('resize',queue);
+window.addEventListener('alabanza:song-opened',()=>{refreshFavorite();queue();});
+new MutationObserver(()=>{if(reader.style.display==='none')focusMode(false);else{refreshFavorite();queue();}}).observe(reader,{attributes:true,attributeFilter:['style']});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
