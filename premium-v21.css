@@ -1,0 +1,47 @@
+/* Alabanza 2.1 — premium reader, no external dependencies. */
+html[data-app-theme] #viewSong{background:#081525!important}
+html[data-app-theme] #viewSong .sticky-player-header{background:#10243a!important;border-bottom:1px solid #28435c}
+html[data-app-theme] #viewSong .reader-toolbar{background:#10243a}
+html[data-app-theme] #viewSong #songContent,html[data-app-theme] #viewSong .song-structure{background:#081525!important}
+html[data-app-theme] #viewSong #viewTitle{color:#f1f7ff}
+#viewSong #songContent .chord{color:#82caff!important;font-weight:700}
+#viewSong #songContent .lyric{color:#ecf4ff!important}
+#viewSong #songContent .section-block{border-bottom-color:#27415a}
+#viewSong #songContent .struct-btn{background:#142c43;border-radius:6px;padding:5px 10px;letter-spacing:1.1px}
+#viewSong #songContent .note-card{background:#182d43;color:#badcff;border-color:#385777;border-left-color:#7dc8ff}
+#viewSong .tone-badge-display[role=button]{cursor:pointer;border-color:#4584b5}
+#premiumReaderStatus{display:flex;align-items:center;gap:10px;padding:6px 20px;background:#10243a;color:#b7cee5;font:500 11px Outfit,system-ui;flex-shrink:0}
+#premiumReaderStatus span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#premiumReaderStatus .premium-track{flex:1;height:4px;border-radius:4px;background:#28425d;overflow:hidden}
+#premiumReaderProgress{height:100%;width:0;background:#65baff;border-radius:4px}
+#premiumReaderActions{display:flex;gap:6px;align-items:center}
+.premium-icon{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #385676;border-radius:12px;background:#142e48;color:#daeeff;min-width:38px;min-height:38px;padding:6px 10px;cursor:pointer;font:600 12px Outfit,system-ui}
+.premium-icon[aria-pressed=true]{background:#225ba0;color:#fff;border-color:#6ebaff}
+.premium-icon:focus-visible{outline:2px solid #7dc8ff;outline-offset:2px}
+#premiumHomeTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}
+#premiumHomeTools button{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;padding:15px;border:1px solid #345470;border-radius:17px;background:#142b42;color:#f0f7ff;cursor:pointer;font:600 13px Outfit,system-ui}
+#premiumHomeTools button i{color:#7dc8ff;font-size:20px}
+#premiumHomeTools small{font:400 11px Outfit,system-ui;color:#a9c5df}
+#premiumHomeTools[hidden]{display:none!important}
+#premiumDialog{width:min(92vw,520px);max-height:80dvh;overflow:auto;background:#10243a;color:#edf7ff;border:1px solid #3d5d7c;border-radius:22px;padding:20px;box-sizing:border-box}
+#premiumDialog::backdrop{background:#020914bc}
+#premiumDialog h2{margin:0;font-size:21px}
+#premiumDialog p{color:#b5cde4;font-size:13px;line-height:1.5}
+#premiumDialog .premium-list{display:grid;gap:8px;margin:14px 0}
+#premiumDialog .premium-list button{width:100%;text-align:left;border:1px solid #345470;border-radius:12px;background:#17324c;color:#f0f7ff;padding:12px;cursor:pointer}
+#premiumDialog .premium-list button small{display:block;margin-top:4px;color:#a9c5df}
+#premiumDialog .premium-close{width:100%;margin-top:12px}
+#viewSong.premium-focus .reader-toolbar,#viewSong.premium-focus .reader-connection,#viewSong.premium-focus #rehearsalEntry,#viewSong.premium-focus .fab-container,#viewSong.premium-focus .song-structure{display:none!important}
+#viewSong.premium-focus #songContent{padding-top:12px!important}
+@media(max-width:767px){
+ #premiumReaderStatus{padding:5px 12px;gap:7px}
+ #premiumReaderActions{gap:4px}
+ #premiumReaderActions .premium-icon{min-width:32px;min-height:32px;padding:5px}
+ #premiumHomeTools{gap:6px}
+ #premiumHomeTools button{padding:11px 8px;font-size:11px}
+ #premiumHomeTools small{font-size:10px}
+ #viewList>header>div:last-child{gap:7px!important}
+ #premiumBell{min-width:32px;padding:5px}
+ #viewSong #songContent .section-block{padding-left:4px;padding-right:4px}
+}
+@media(prefers-reduced-motion:no-preference){.premium-icon,#premiumHomeTools button{transition:background .16s,border-color .16s}}

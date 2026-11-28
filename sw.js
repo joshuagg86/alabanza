@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alabanza-v45';
+const CACHE_NAME = 'alabanza-v46';
 
 // Generamos la lista de pads automáticamente
 const PADS = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'].map(t => `./pads/${t}.mp3`);
@@ -20,6 +20,8 @@ const urlsToCache = [
   './mobile-music-bar.js',
   './live-update-config.js',
   './live-update.js',
+  './premium-v21.css',
+  './premium-v21.js',
   './mobile-music-bar.css',
   './style.css',
   './ux.css',
