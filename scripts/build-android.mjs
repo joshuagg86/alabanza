@@ -1,6 +1,7 @@
 /* Generate an entirely local app shell; never ship unprocessed recordings or backend folders. */
 import {mkdir,copyFile,readFile,writeFile,cp,readdir,rm} from 'node:fs/promises';
 import {join,extname} from 'node:path';
+import {createPublicKey} from 'node:crypto';
 const root=process.cwd(),out=join(root,'www');
 await rm(out,{recursive:true,force:true});
 await mkdir(out,{recursive:true});
@@ -42,3 +43,12 @@ let app=await readFile(join(out,'index-app.js'),'utf8');
 app=app.replace("if ('serviceWorker' in navigator) {","if (!window.Capacitor?.isNativePlatform?.() && 'serviceWorker' in navigator) {");
 await writeFile(join(out,'index-app.js'),app);
 console.log('Built offline-capable Android web shell with bundled Firebase, SortableJS and icons. Pads and song stems remain individual downloads.');
+
+const publicKey=process.env.ALABANZA_UPDATE_PUBLIC_KEY||'';
+const version=process.env.ALABANZA_UPDATE_VERSION||'1.0.0';
+if(!/^1\.0\.[0-9]{1,12}$/.test(version))throw Error('Invalid update version');
+if(publicKey){
+ const key=createPublicKey({key:Buffer.from(publicKey,'base64'),format:'der',type:'spki'});
+ if(key.asymmetricKeyType!=='rsa'||key.asymmetricKeyDetails.modulusLength<2048)throw Error('Invalid RSA update key');
+}
+await writeFile(join(out,'live-update-config.js'),'window.AlabanzaUpdateConfig = Object.freeze('+JSON.stringify({publicKey,version})+');\n');
