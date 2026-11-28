@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
-const VERSION='2.3';
+const VERSION='2.4';
 const user=()=>typeof usuarioActual!=='undefined'?usuarioActual:null;
 const song=()=>typeof cancionActual!=='undefined'?cancionActual:null;
 const storageKey=key=>'alabanza_premium_'+(user()?.uid||'anonymous')+'_'+key;
