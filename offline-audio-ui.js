@@ -6,9 +6,8 @@
    let p=$('offlineAudioPanel');if(p)return p;
    p=document.createElement('section');p.id='offlineAudioPanel';
    p.className='offline-lyrics-panel';p.hidden=true;p.setAttribute('aria-label','Descargas de audio');
-   p.innerHTML='<div class="offline-lyrics-head"><div><small>DISPONIBLE SIN CONEXIÓN</small><h2>Mis descargas</h2><p>Gestiona tus pads y pistas de ensayo guardados en este dispositivo.</p></div><button type="button" id="offlineAudioClose" aria-label="Regresar"><i class="fas fa-arrow-left" aria-hidden="true"></i> Regresar</button></div><div id="offlineAudioStatus" role="status"></div><section id="offlineAudioLibrary"><h3>Pads y canciones</h3><p id="offlineStorageUsage" aria-live="polite"></p><div id="offlineAudioItems"></div></section>';
+   p.innerHTML='<div class="offline-lyrics-head"><div><small>DISPONIBLE SIN CONEXIÓN</small><h2>Mis descargas</h2><p>Gestiona tus pads y pistas de ensayo guardados en este dispositivo.</p></div></div><div id="offlineAudioStatus" role="status"></div><section id="offlineAudioLibrary"><h3>Pads y canciones</h3><p id="offlineStorageUsage" aria-live="polite"></p><div id="offlineAudioItems"></div></section>';
    $('viewList').appendChild(p);
-   $('offlineAudioClose').addEventListener('click',()=>closeDownloads());
    return p;
  }
  function notify(text){const el=$('offlineAudioStatus');if(el)el.textContent=text;}
@@ -50,7 +49,7 @@
    }catch(_){container.textContent='No fue posible consultar las descargas.';}
  }
  function closeDownloads(scroll=true){const p=$('offlineAudioPanel');if(p)p.hidden=true;$('viewList')?.classList.remove('show-downloads');if(scroll){window.AlabanzaMobile?.selectTab(typeof tabActual==='string'?tabActual:'home');window.scrollTo(0,0);}}
- async function showDownloads(){window.AlabanzaMobile?.stopPad();panel().hidden=false;$('viewList').classList.remove('mobile-show-pads');$('viewList').classList.add('show-downloads');window.scrollTo(0,0);await render();}
+ async function showDownloads(){window.AlabanzaMobile?.stopPad();panel().hidden=false;$('viewList').classList.remove('mobile-show-pads');if($('mobilePadsScreen'))$('mobilePadsScreen').hidden=true;$('viewList').classList.add('show-downloads');window.scrollTo(0,0);await render();}
  function init(){
    const pad=$('padCapsule');
    if(pad&&!$('downloadSelectedPad')){

@@ -33,7 +33,24 @@ function showPads(){
     }catch(e){message(padError(e));}
     finally{button.disabled=false;}
   });
+  const all=document.createElement('button');all.id='mobilePadDownloadAll';all.className='mobile-pad-secondary';all.type='button';all.textContent='Descargar todos';$('mobilePadDownload').after(all);
+  const progress=document.createElement('progress');progress.id='padDownloadProgress';progress.max=12;progress.hidden=true;all.after(progress);
+  all.onclick=downloadAll;
+  window.AlabanzaPadStudio?.mount(panel.querySelector('.mobile-pad-main'), 'library');
   updatePad();return panel;
+}
+let downloadingAll=false;
+async function refreshDownloadCount(){
+ const button=$('mobilePadDownloadAll');if(!button||downloadingAll)return;
+ try{const entries=await window.AlabanzaAudioOffline.entries();const count=TONES.filter(k=>entries.some(e=>e.kind==='pad'&&e.tone===k)).length;button.textContent=count===12?'✓ Todos descargados':'Descargar todos · '+count+'/12';button.disabled=count===12;}catch(_){}
+}
+async function downloadAll(){
+ if(downloadingAll)return;const button=$('mobilePadDownloadAll'),one=$('mobilePadDownload'),progress=$('padDownloadProgress');
+ downloadingAll=true;button.disabled=true;one.disabled=true;progress.hidden=false;progress.value=0;
+ let count=0;
+ try{for(const key of TONES){if(!await window.AlabanzaAudioOffline.getPad(key))await window.AlabanzaAudioOffline.downloadPad(key,message);progress.value=++count;button.textContent='Descargando · '+count+'/12';}message('Los 12 pads están disponibles sin conexión.');void warmPad(padKey).catch(()=>{});}
+ catch(e){message(padError(e)+' · '+count+'/12 comprobados. Puedes reanudar.');}
+ finally{downloadingAll=false;one.disabled=false;button.disabled=false;progress.hidden=true;void refreshDownloadCount();void updatePad();}
 }
 function message(text){const p=$('mobilePadState');if(p)p.textContent=text;}
 function padError(error){return !navigator.onLine||/Failed to fetch|NetworkError|fetch failed/i.test(String(error?.message||error))?'Sin conexión':String(error?.message||'No se pudo reproducir el pad.');}
@@ -43,14 +60,14 @@ function fadePad(source,gain){
   if(gain.gain.cancelAndHoldAtTime)gain.gain.cancelAndHoldAtTime(now);
   else {gain.gain.cancelScheduledValues(now);gain.gain.setValueAtTime(gain.gain.value,now);}
   gain.gain.linearRampToValueAtTime(0,now+1.5);
-  source.onended=()=>{source.disconnect();gain.disconnect();};
+  source.onended=()=>{source.disconnect();window.AlabanzaPadStudio?.disconnect(gain);gain.disconnect();};
   try{source.stop(now+1.55);}catch(_){}
 }
 function stopPad(cancel=true){
   if(cancel)padSequence++;
   fadePad(padSource,padGain);
   padSource=null;padGain=null;padPlaying=false;padLoading=false;updatePad();
-  if(cancel)message('Pad detenido');
+  if(cancel)message('Pad detenido');window.AlabanzaPadStudio?.state('library',false);
 }
 async function warmPad(key,refresh=false){
   if(refresh)padDecoded.delete(key);
@@ -70,7 +87,7 @@ async function warmPad(key,refresh=false){
     const buffer=await padContext.decodeAudioData(bytes);
     // Keep no more than two decoded pads in RAM; compressed files remain on disk.
     padDecoded.delete(key);padDecoded.set(key,buffer);
-    while(padDecoded.size>2)padDecoded.delete(padDecoded.keys().next().value);
+    while(padDecoded.size>3)padDecoded.delete(padDecoded.keys().next().value);
     return buffer;
   })();
   padPending.set(key,promise);
@@ -78,20 +95,20 @@ async function warmPad(key,refresh=false){
 }
 async function startPad(){
   const request=++padSequence;
-  const key=padKey;padLoading=true;updatePad();
+  const key=padKey;padLoading=true;updatePad();padContext ||=new (window.AudioContext||window.webkitAudioContext)();const resume=padContext.resume().catch(()=>{});
   const ready=padDecoded.has(key);
-  if(!ready)message('Preparando pad '+key+' por primera vez…');
+  if(!ready)message('Cargando audio…');
   let buffer;try{buffer=await warmPad(key);}catch(e){if(request!==padSequence)return;padLoading=false;updatePad();message(padError(e));return;}
   if(request!==padSequence||key!==padKey)return;
   padContext ||=new (window.AudioContext||window.webkitAudioContext)();
-  await padContext.resume();
+  await resume;
   if(request!==padSequence)return;
   stopPad(false);
   const source=padContext.createBufferSource(),gain=padContext.createGain();
   source.buffer=buffer;source.loop=true;gain.gain.setValueAtTime(0,padContext.currentTime);
-  source.connect(gain);gain.connect(padContext.destination);source.start();gain.gain.linearRampToValueAtTime(.55,padContext.currentTime+1.5);
+  source.connect(gain);window.AlabanzaPadStudio?.connect(padContext,gain,'library') || gain.connect(padContext.destination);source.start();gain.gain.linearRampToValueAtTime(.55,padContext.currentTime+1.5);
   padSource=source;padGain=gain;padPlaying=true;padLoading=false;
-  updatePad();message('Reproduciendo pad '+key);
+  updatePad();message('Reproduciendo pad '+key);window.AlabanzaPadStudio?.state('library',true);
 }
 async function updatePad(){
   if(!$('mobilePadNote'))return;
@@ -145,10 +162,11 @@ function init(){
       $('mobilePadsScreen').hidden=false;
     }
     if(!isPads)stopPad();
-    else void warmPad(padKey).catch(()=>{});
+    else {void warmPad(padKey).catch(()=>{});void refreshDownloadCount();}
     currentTab=tab;sync();window.scrollTo({top:0,behavior:'instant'});
   }
   const sync=()=>{
+    $('tabPads')?.classList.toggle('active',list.classList.contains('mobile-show-pads'));
     const login=$('loginModal'),reader=$('viewSong');
     const authenticated=login&&getComputedStyle(login).display==='none';
     const viewingSong=reader&&getComputedStyle(reader).display!=='none'&&!reader.hidden;
@@ -164,15 +182,17 @@ function init(){
   };
   list.addEventListener('click',e=>{
     const tabs={tabHome:'home',tabAll:'all',tabPlaylist:'playlist',tabWednesday:'wednesday',tabRol:'rol'};
-    if(e.target.closest('[id]')?.id in tabs){currentTab=tabs[e.target.closest('[id]').id];}
+    if(e.target.closest('[id]')?.id in tabs){currentTab=tabs[e.target.closest('[id]').id];list.classList.remove('mobile-show-pads');$('mobilePadsScreen').hidden=true;stopPad();}
     requestAnimationFrame(sync);
   });
   new MutationObserver(sync).observe(list,{attributes:true,attributeFilter:['class']});
   new MutationObserver(()=>{if($('viewSong').style.display==='flex')stopPad();sync();}).observe($('viewSong'),{attributes:true,attributeFilter:['style','hidden']});
   new MutationObserver(sync).observe($('loginModal'),{attributes:true,attributeFilter:['style','hidden']});
   sync();
-  window.addEventListener('alabanza:audio-library-changed',()=>{if($('mobilePadsScreen'))void updatePad();});
+  window.addEventListener('alabanza:audio-library-changed',()=>{if($('mobilePadsScreen')){void updatePad();void refreshDownloadCount();}});
   window.AlabanzaMobile={selectTab,stopPad};
+  $('tabPads')?.addEventListener('click',()=>selectTab('pads'));
+  window.addEventListener('alabanza:pad-library-ready',()=>{if(!$('mobilePadsScreen').hidden)void warmPad(padKey).catch(()=>{});});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
 else init();

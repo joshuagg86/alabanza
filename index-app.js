@@ -567,6 +567,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         function cambiarTab(tab) {
             window.AlabanzaAudioOfflineUI?.closeDownloads(false);
+            document.getElementById('viewList')?.classList.remove('mobile-show-pads');
+            const padsScreen=document.getElementById('mobilePadsScreen');if(padsScreen&&!padsScreen.hidden){padsScreen.hidden=true;window.AlabanzaMobile?.stopPad();}
             tabActual = tab;
             if (tab === 'playlist' || tab === 'wednesday') servicioActual = tab === 'playlist' ? 'domingo' : 'miercoles';
             document.getElementById('playlistDayTarget').value = servicioActual;
@@ -1785,7 +1787,7 @@ async function playPadFile(key) {
         // Anclamos en 0 el inicio del nuevo pad
         gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
         source.connect(gainNode);
-        gainNode.connect(audioCtx.destination);
+        window.AlabanzaPadStudio?.connect(audioCtx,gainNode,'reader') || gainNode.connect(audioCtx.destination);
         
         source.start(0);
         
@@ -1794,6 +1796,7 @@ async function playPadFile(key) {
 
         activeSource = source;
         activeGain = gainNode;
+        window.AlabanzaPadStudio?.state('reader',true);
     } catch (error) {
         if(request!==readerPadRequest)return;
         console.error("Error en Pad:", error);
@@ -1818,11 +1821,12 @@ function fadeOutOldSource(source, gainNode) {
     // Bajamos el volumen a 0 suavemente en 1.5 segundos
     fadingGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1.5);
     
-    source.onended=()=>{source.disconnect();gainNode.disconnect();};
+    source.onended=()=>{source.disconnect();window.AlabanzaPadStudio?.disconnect(gainNode);gainNode.disconnect();};
     try{source.stop(audioCtx.currentTime+1.55);}catch(_){}
 }
 
 function stopPadSmoothly() {
+    window.AlabanzaPadStudio?.state('reader',false);
     ++readerPadRequest;
     if (activeSource && activeGain) {
         fadeOutOldSource(activeSource, activeGain);
