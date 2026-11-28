@@ -45,3 +45,44 @@ html[data-app-theme] #viewSong #viewTitle{color:#f1f7ff}
  #viewSong #songContent .section-block{padding-left:4px;padding-right:4px}
 }
 @media(prefers-reduced-motion:no-preference){.premium-icon,#premiumHomeTools button{transition:background .16s,border-color .16s}}
+
+/* 2.2 integrated library and restrained motion. */
+#viewSong .controls-group #premiumFavorite,#viewSong .controls-group #premiumFocus{flex:0 0 auto;min-width:34px;min-height:36px;padding:6px}
+#viewSong .controls-group #premiumFavorite[aria-pressed=true]{color:#ffcf66}
+#viewSong .controls-group{min-width:0}
+#playlistDestination{background:linear-gradient(125deg,#1d4ed8,#38bdf8)!important;border:0!important;color:white!important}
+#playlistDestination label,#playlistDestination span{color:white!important}
+#playlistDestination select{background:#12539a!important;color:white!important;border:1px solid #ffffff40!important}
+#viewList.show-downloads > :not(header):not(.tabs-wrapper):not(.connection-status):not(#offlineAudioPanel){display:none!important}
+#viewList.show-downloads #tabDownloads{background:linear-gradient(125deg,#38bdf8,#2563eb);color:white}
+#viewList.show-downloads .tabs-wrapper .tab-btn.active:not(#tabDownloads){background:transparent!important;box-shadow:none!important;color:#a1b9d0!important}
+#offlineAudioPanel{position:static;inset:auto;z-index:auto;background:transparent;padding:8px 0 28px;overflow:visible}
+#offlineAudioClose{display:inline-flex;align-items:center;gap:8px;border:1px solid #5895cb;border-radius:12px;background:#173b60;color:#f5faff;padding:11px 15px;cursor:pointer;white-space:nowrap}
+#offlineAudioPanel .offline-lyrics-head{margin-top:8px}
+#offlineAudioPanel .offline-lyrics-item{background:#142f48}
+#premiumDialog{background:linear-gradient(150deg,#184b83,#10243a 65%);border-color:#4c8dce;box-shadow:0 22px 80px #020914aa}
+.premium-modal-hero{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(125deg,#38bdf8,#2563eb);color:white;font-size:21px;margin-bottom:14px}
+#premiumDialog .premium-list button{background:#1a3b5e;border-color:#4b769e}
+#premiumDialog .premium-close{background:linear-gradient(125deg,#38bdf8,#2563eb);border:0;color:white}
+.premium-skeleton{height:70px;margin:10px 0;border-radius:16px;background:linear-gradient(90deg,#173149 20%,#294963 50%,#173149 80%);background-size:200% 100%}
+@media(prefers-reduced-motion:no-preference){
+ .premium-skeleton{animation:premiumShimmer 1.4s linear infinite}
+ #premiumDialog[open],#offlineAudioPanel:not([hidden]){animation:premiumEnter .2s ease-out}
+ .premium-icon:active,#premiumHomeTools button:active{transform:scale(.97)}
+ @keyframes premiumShimmer{to{background-position:-200% 0}}
+ @keyframes premiumEnter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+}
+@media(max-width:767px){
+ #viewSong.reader-phone-compact .controls-group{gap:3px!important}
+ #viewSong.reader-phone-compact .controls-group #premiumFavorite,#viewSong.reader-phone-compact .controls-group #premiumFocus{min-width:29px;width:29px;padding:3px}
+ #viewSong.reader-phone-compact .nav-mini-group button{width:28px!important}
+ #viewSong.reader-phone-compact .tone-badge-display{padding:0 5px!important}
+ #viewSong.reader-phone-compact .tone-label{display:none}
+ #offlineAudioPanel{padding:0 0 95px}
+ #offlineAudioPanel .offline-lyrics-head h2{font-size:25px}
+ #offlineAudioPanel .offline-lyrics-head{gap:8px}
+ #offlineAudioClose{padding:8px;font-size:12px}
+}
+
+@media(max-width:767px){#viewSong.reader-phone-compact .controls-group{overflow-x:auto;scrollbar-width:none}#viewSong.reader-phone-compact .controls-group::-webkit-scrollbar{display:none}}
+#viewList.show-downloads #offlineAudioPanel:not([hidden]){display:block!important}

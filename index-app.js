@@ -233,6 +233,7 @@ document.addEventListener('DOMContentLoaded', () => {
         function cerrarSesion() {
             Modal.confirm("¿Salir?", "¿Cerrar sesión actual?", "👋").then(res => { 
                 if(res) {
+                    stopPadSmoothly();window.AlabanzaMobile?.stopPad();
                     firebase.auth().signOut().then(() => location.reload()); 
                 }
             });
@@ -565,6 +566,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         function cambiarTab(tab) {
+            window.AlabanzaAudioOfflineUI?.closeDownloads(false);
             tabActual = tab;
             if (tab === 'playlist' || tab === 'wednesday') servicioActual = tab === 'playlist' ? 'domingo' : 'miercoles';
             document.getElementById('playlistDayTarget').value = servicioActual;
@@ -746,7 +748,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const nuevoId = listaNavegacionActual[nuevoIndice];
                 document.getElementById('songContent').style.opacity = 0.5;
                 setTimeout(() => {
-                    actualizarVistaCancion(nuevoId);
+                    if(document.getElementById('viewSong').style.display==='flex'&&listaNavegacionActual[indiceNavegacion]===nuevoId)actualizarVistaCancion(nuevoId);
                     document.getElementById('songContent').style.opacity = 1;
                 }, 150);
             }
@@ -1531,6 +1533,7 @@ let activeSource = null;
 let activeGain = null;      
 let fadingSource = null;    
 let fadingGain = null;
+let readerPadRequest = 0;
 
 const FILE_PREFIX = "pads/"; 
 const FILE_EXT = ".mp3";
@@ -1664,6 +1667,11 @@ function updateTimeSig(val) {
     reiniciarMetronomo();
 }
 
+function normalizarTonoPad(tone){
+    const root=String(tone||'C').match(/^[A-G][#b]?/)?.[0]||'C';
+    const flats={'C#':'Db','D#':'Eb','F#':'Gb','G#':'Ab','A#':'Bb','Cb':'B','Fb':'E','E#':'F','B#':'C'};
+    return flats[root]||root;
+}
 function togglePad() { 
     initAudio(); // ¡Faltaba esto! Es lo que "despierta" el motor de audio
     isPadOn = !isPadOn; 
@@ -1722,11 +1730,12 @@ async function primePadLocal(key) {
 }
 window.addEventListener('alabanza:song-opened',event=>{
     const tone=event.detail?.song?.tonoOriginal;
-    if(typeof tone==='string')void primePadLocal(tone).catch(()=>{});
+    if(typeof tone==='string')void primePadLocal(normalizarTonoPad(tone)).catch(()=>{});
 });
 
 
 async function playPadFile(key) {
+    const request=++readerPadRequest;
     initAudio(); // Aseguramos que el motor esté activo
     const fileName = FILE_PREFIX + encodeURIComponent(key) + FILE_EXT;
     
@@ -1760,6 +1769,7 @@ async function playPadFile(key) {
         }
 
         // --- MEJORA PRO: Si la nueva canción tiene el MISMO tono, no cortamos el audio ---
+        if(request!==readerPadRequest || !isPadOn || currentPadKey!==key || document.getElementById('viewSong').style.display==='none')return;
         if (activeSource && activeSource.key === key) return;
 
         if (activeSource) fadeOutOldSource(activeSource, activeGain);
@@ -1785,7 +1795,9 @@ async function playPadFile(key) {
         activeSource = source;
         activeGain = gainNode;
     } catch (error) {
+        if(request!==readerPadRequest)return;
         console.error("Error en Pad:", error);
+        stopPadSmoothly();
         const textBtn = document.getElementById('padTriggerBtn');
         if(textBtn) textBtn.innerText = navigator.onLine ? "Reintentar" : "Sin conexión";
         isPadOn = false;
@@ -1795,21 +1807,23 @@ async function playPadFile(key) {
 
 // 3. AJUSTE EN EL FADEOUT (Crossfade perfecto)
 function fadeOutOldSource(source, gainNode) {
-    if (fadingSource) { try { fadingSource.stop(); } catch(e){} }
+    // Each fading source finishes its own envelope, even during rapid navigation.
     fadingSource = source;
     fadingGain = gainNode;
     
     // Cancelamos cualquier cambio previo y "anclamos" el volumen actual
-    fadingGain.gain.cancelScheduledValues(audioCtx.currentTime);
-    fadingGain.gain.setValueAtTime(fadingGain.gain.value, audioCtx.currentTime);
+    if(gainNode.gain.cancelAndHoldAtTime)gainNode.gain.cancelAndHoldAtTime(audioCtx.currentTime);
+    else {gainNode.gain.cancelScheduledValues(audioCtx.currentTime);gainNode.gain.setValueAtTime(gainNode.gain.value,audioCtx.currentTime);}
     
     // Bajamos el volumen a 0 suavemente en 1.5 segundos
     fadingGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1.5);
     
-    setTimeout(() => { try { source.stop(); } catch(e){} }, 1600);
+    source.onended=()=>{source.disconnect();gainNode.disconnect();};
+    try{source.stop(audioCtx.currentTime+1.55);}catch(_){}
 }
 
 function stopPadSmoothly() {
+    ++readerPadRequest;
     if (activeSource && activeGain) {
         fadeOutOldSource(activeSource, activeGain);
         activeSource = null;
@@ -1819,8 +1833,9 @@ function stopPadSmoothly() {
 
 document.getElementById('padVolumeSlider').addEventListener('input', function(e) {
     if (activeGain) {
-        activeGain.gain.cancelScheduledValues(audioCtx.currentTime);
-        activeGain.gain.setValueAtTime(this.value, audioCtx.currentTime);
+        if(activeGain.gain.cancelAndHoldAtTime)activeGain.gain.cancelAndHoldAtTime(audioCtx.currentTime);
+        else activeGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        activeGain.gain.setTargetAtTime(Number(this.value),audioCtx.currentTime,.08);
     }
 });
 
@@ -1890,7 +1905,7 @@ function toggleVolPopup(popupId) {
             updateTimeSig(cancionActual.compas);
 
             // Tono Pad
-            const tonoPad = cancionActual.tonoOriginal || 'C';
+            const tonoPad = normalizarTonoPad(cancionActual.tonoOriginal);
             currentPadKey = tonoPad; 
             const selectPad = document.getElementById('padKeySelect');
             if(selectPad) selectPad.value = tonoPad;
@@ -1904,8 +1919,7 @@ function toggleVolPopup(popupId) {
                 if(padBtn) padBtn.innerHTML = '<i class="fas fa-music"></i>';
             }
             
-            // Crossfade si está prendido
-            if (isPadOn) playPadFile(tonoPad);
+            // One request per song change.
         }
 
        function volverALista() {
@@ -1918,7 +1932,7 @@ function toggleVolPopup(popupId) {
             if (pantallaCompletaEnsayo && document.fullscreenElement) document.exitFullscreen().catch(() => {});
             pantallaCompletaEnsayo = false;
             if (isMetronomeOn) toggleMetronome();
-            if (isPadOn) togglePad();
+            if (isPadOn) togglePad(); else stopPadSmoothly();
             
             // NUEVO: Asegura quitar la clase al salir
             const rack = document.getElementById('audioDock');
@@ -2054,7 +2068,7 @@ function toggleVolPopup(popupId) {
             filtroRoles = dia;
             cargarRolServicio();
         }
-        function crearTarjetaRol(rol, proximo) {
+        function crearTarjetaRol(rol, proximo, editable=false) {
             const tarjeta = document.createElement('article');
             tarjeta.className = 'card rol-minimal-card' + (proximo ? ' proximo-servicio' : '');
             const fecha = document.createElement('h3');
@@ -2070,7 +2084,7 @@ function toggleVolPopup(popupId) {
                 fila.append(label, document.createTextNode(valor || 'Por asignar'));
                 tarjeta.append(fila);
             });
-            if (Permisos.puedeEditar(usuarioActual)) {
+            if (editable && Permisos.puedeEditar(usuarioActual)) {
                 const acciones = document.createElement('div');
                 acciones.className = 'service-role-actions';
                 const botones = [['Editar', e => editarRol(rol.id, rol.fecha, rol.directorEmail, rol.modalidad, rol.coro1 || '', rol.coro2 || '', e)]];
@@ -2099,7 +2113,7 @@ function toggleVolPopup(popupId) {
                 const vacio = document.createElement('p'); vacio.className = 'empty-state';
                 vacio.textContent = errorRoles ? 'No se pudo cargar el calendario. Revisa tu conexión.' : !rolesCargados ? 'Cargando servicios…' : 'No hay servicios programados para este día.';
                 container.append(vacio);
-            } else roles.forEach((rol, index) => container.append(crearTarjetaRol(rol, index === 0)));
+            } else roles.forEach((rol, index) => container.append(crearTarjetaRol(rol, index === 0, true)));
         }
         function renderizarResumenServicio() {
             const container = document.getElementById('serviceRoleSummary');

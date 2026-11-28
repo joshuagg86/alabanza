@@ -3,7 +3,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const TONES=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
-let currentTab='home',padKey='C',padSource=null,padGain=null,padContext=null,padPlaying=false;
+let currentTab='home',padKey='C',padSource=null,padGain=null,padContext=null,padPlaying=false,padLoading=false;
 const padDecoded=new Map();const padPending=new Map();let padSequence=0;
 function showPads(){
   let panel=$('mobilePadsScreen');
@@ -15,11 +15,11 @@ function showPads(){
   for(const key of TONES){
     const button=document.createElement('button');
     button.type='button';button.dataset.tone=key;button.textContent=key;
-    button.addEventListener('click',()=>{padKey=key;updatePad();void warmPad(key).catch(()=>{});if(padPlaying)startPad().catch(e=>message(padError(e)));});
+    button.addEventListener('click',()=>{padKey=key;updatePad();void warmPad(key).catch(()=>{});if(padPlaying||padLoading)startPad().catch(e=>message(padError(e)));});
     $('mobilePadGrid').appendChild(button);
   }
   $('mobilePadPlay').addEventListener('click',async()=>{
-    if(padPlaying){stopPad();return;}
+    if(padPlaying||padLoading){stopPad();return;}
     try{await startPad();}catch(e){message(padError(e));}
   });
   $('mobilePadDownload').addEventListener('click',async()=>{
@@ -37,11 +37,20 @@ function showPads(){
 }
 function message(text){const p=$('mobilePadState');if(p)p.textContent=text;}
 function padError(error){return !navigator.onLine||/Failed to fetch|NetworkError|fetch failed/i.test(String(error?.message||error))?'Sin conexión':String(error?.message||'No se pudo reproducir el pad.');}
+function fadePad(source,gain){
+  if(!source||!gain)return;
+  const now=padContext.currentTime;
+  if(gain.gain.cancelAndHoldAtTime)gain.gain.cancelAndHoldAtTime(now);
+  else {gain.gain.cancelScheduledValues(now);gain.gain.setValueAtTime(gain.gain.value,now);}
+  gain.gain.linearRampToValueAtTime(0,now+1.5);
+  source.onended=()=>{source.disconnect();gain.disconnect();};
+  try{source.stop(now+1.55);}catch(_){}
+}
 function stopPad(cancel=true){
   if(cancel)padSequence++;
-  if(padSource){try{padSource.stop();}catch(_){}padSource.disconnect();padSource=null;}
-  if(padGain){padGain.disconnect();padGain=null;}
-  padPlaying=false;updatePad();
+  fadePad(padSource,padGain);
+  padSource=null;padGain=null;padPlaying=false;padLoading=false;updatePad();
+  if(cancel)message('Pad detenido');
 }
 async function warmPad(key,refresh=false){
   if(refresh)padDecoded.delete(key);
@@ -69,25 +78,25 @@ async function warmPad(key,refresh=false){
 }
 async function startPad(){
   const request=++padSequence;
-  const key=padKey;
+  const key=padKey;padLoading=true;updatePad();
   const ready=padDecoded.has(key);
   if(!ready)message('Preparando pad '+key+' por primera vez…');
-  const buffer=await warmPad(key);
+  let buffer;try{buffer=await warmPad(key);}catch(e){if(request!==padSequence)return;padLoading=false;updatePad();message(padError(e));return;}
   if(request!==padSequence||key!==padKey)return;
   padContext ||=new (window.AudioContext||window.webkitAudioContext)();
   await padContext.resume();
   if(request!==padSequence)return;
   stopPad(false);
   const source=padContext.createBufferSource(),gain=padContext.createGain();
-  source.buffer=buffer;source.loop=true;gain.gain.value=.55;
-  source.connect(gain);gain.connect(padContext.destination);source.start();
-  padSource=source;padGain=gain;padPlaying=true;
+  source.buffer=buffer;source.loop=true;gain.gain.setValueAtTime(0,padContext.currentTime);
+  source.connect(gain);gain.connect(padContext.destination);source.start();gain.gain.linearRampToValueAtTime(.55,padContext.currentTime+1.5);
+  padSource=source;padGain=gain;padPlaying=true;padLoading=false;
   updatePad();message('Reproduciendo pad '+key);
 }
 async function updatePad(){
   if(!$('mobilePadNote'))return;
   $('mobilePadNote').textContent=padKey;
-  $('mobilePadPlay').innerHTML=padPlaying?'<i class="fas fa-stop"></i> Detener pad':'<i class="fas fa-play"></i> Reproducir pad';
+  $('mobilePadPlay').innerHTML=(padPlaying||padLoading)?'<i class="fas fa-stop"></i> Detener pad':'<i class="fas fa-play"></i> Reproducir pad';
   for(const button of document.querySelectorAll('#mobilePadGrid button'))button.setAttribute('aria-pressed',String(button.dataset.tone===padKey));
   const chosen=padKey;
   try{
@@ -114,7 +123,7 @@ function init(){
     button.innerHTML='<i class="fas '+icon+'" aria-hidden="true"></i><span>'+label+'</span>';
     nav.appendChild(button);buttons.set(key,button);
     button.addEventListener('click',()=>{
-      if(key==='downloads'){window.AlabanzaAudioOfflineUI?.showDownloads();return;}
+      if(key==='downloads'){stopPad();window.AlabanzaAudioOfflineUI?.showDownloads();return;}
       if(key==='pads'){selectTab('pads');return;}
       if(key==='services'){selectTab(['playlist','wednesday','rol'].includes(currentTab)?currentTab:'playlist');return;}
       selectTab(key);
@@ -122,6 +131,7 @@ function init(){
   }
   document.body.appendChild(nav);
   function selectTab(tab){
+    window.AlabanzaAudioOfflineUI?.closeDownloads(false);
     const isPads=tab==='pads';
     if(!isPads){
       $('mobilePadsScreen').hidden=true;
@@ -143,10 +153,11 @@ function init(){
     const authenticated=login&&getComputedStyle(login).display==='none';
     const viewingSong=reader&&getComputedStyle(reader).display!=='none'&&!reader.hidden;
     nav.hidden=!(authenticated&&!viewingSong);
-    service.hidden=!(['playlist','wednesday','rol'].includes(currentTab)&&!viewingSong);
+    service.hidden=!( !list.classList.contains('show-downloads')&&['playlist','wednesday','rol'].includes(currentTab)&&!viewingSong);
     for(const button of service.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.service===currentTab));
     for(const [key,button] of buttons){
-      const active=(key==='services'?['playlist','wednesday','rol'].includes(currentTab):key===currentTab);
+      const downloads=list.classList.contains('show-downloads');
+      const active=downloads?key==='downloads':(key==='services'?['playlist','wednesday','rol'].includes(currentTab):key===currentTab);
       if(active)button.setAttribute('aria-current','page');
       else button.removeAttribute('aria-current');
     }
@@ -156,7 +167,8 @@ function init(){
     if(e.target.closest('[id]')?.id in tabs){currentTab=tabs[e.target.closest('[id]').id];}
     requestAnimationFrame(sync);
   });
-  new MutationObserver(sync).observe($('viewSong'),{attributes:true,attributeFilter:['style','hidden']});
+  new MutationObserver(sync).observe(list,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(()=>{if($('viewSong').style.display==='flex')stopPad();sync();}).observe($('viewSong'),{attributes:true,attributeFilter:['style','hidden']});
   new MutationObserver(sync).observe($('loginModal'),{attributes:true,attributeFilter:['style','hidden']});
   sync();
   window.addEventListener('alabanza:audio-library-changed',()=>{if($('mobilePadsScreen'))void updatePad();});
