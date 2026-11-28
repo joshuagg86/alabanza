@@ -1,0 +1,67 @@
+/* Blue Premium 2.5 — responsive, in-flow audio workspace. */
+html[data-app-theme="dark"]{--bg-deep:#07162e;--glass-surface:#112c50;--glass-border:#528dd23d;--text-main:#f4f9ff;--text-muted:#afc9e8;--app-gradient:linear-gradient(125deg,#17bfff,#2457ef);--primary-glow:#2878ff;--accent-glow:#46d0ff}
+html[data-app-theme="dark"] body{background:radial-gradient(ellipse at 15% 0%,#174b96 0%,#102d58 30%,#07162e 76%)!important}
+html[data-app-theme="dark"] #viewList .card{background:linear-gradient(145deg,#163b68,#102746);border-color:#568bd535;border-radius:22px;box-shadow:0 8px 26px #020b2226}
+html[data-app-theme] #viewList .tabs-wrapper{background:#102949!important;border-color:#477fc64a!important}
+html[data-app-theme] #viewList .tab-btn.active,html[data-app-theme] #alabanzaBottomNav button[aria-current=page]{background:linear-gradient(125deg,#14c3ff,#2459f4)!important;color:#fff!important;box-shadow:0 6px 18px #1267ff44}
+html[data-app-theme] #premiumHomeTools button{background:linear-gradient(145deg,#18457e,#102e55);border-color:#548ed34d;border-radius:18px}
+html[data-app-theme] #premiumHomeTools button i{color:#67d7ff}
+html[data-app-theme] #viewSong .sticky-player-header,html[data-app-theme] #viewSong .reader-toolbar{background:linear-gradient(110deg,#15365e,#0c2343)!important;border-color:#477fc633}
+html[data-app-theme] #viewSong #songContent{background:#08192f!important}
+html[data-app-theme] #viewSong #btnToggleAudio{background:#194b83!important;border-color:#4a95ed!important;color:#c5ecff!important}
+html[data-app-theme] #viewSong #btnToggleAudio[aria-expanded=true]{background:linear-gradient(125deg,#15bfff,#2459ef)!important;color:#fff!important}
+html[data-app-theme] #viewSong .reader-body{min-width:0}
+#viewSong #audioDock .bar-section,#phoneMusicSheet .bar-section{min-width:0;box-sizing:border-box}
+@media(min-width:768px){
+ html[data-app-theme] #viewSong #audioDock{position:relative!important;inset:auto!important;flex:0 0 0;min-width:0!important;width:0!important;max-width:0!important;height:100%!important;max-height:none!important;align-self:stretch;box-sizing:border-box;padding:0!important;border:0!important;border-radius:0!important;margin:0!important;overflow:hidden!important;background:linear-gradient(160deg,#16477f,#0b2143 70%)!important;box-shadow:none!important;backdrop-filter:none!important;transform:translateX(24px)!important;opacity:0!important;visibility:hidden;pointer-events:none!important;gap:12px!important;transition:flex-basis .28s ease,width .28s ease,max-width .28s ease,padding .28s ease,opacity .2s ease,transform .28s ease,visibility .28s!important}
+ html[data-app-theme] #viewSong #audioDock.show-rack{flex:0 0 clamp(290px,32vw,430px);width:clamp(290px,32vw,430px)!important;max-width:clamp(290px,32vw,430px)!important;padding:16px!important;border-left:1px solid #4a86cb55!important;overflow:auto!important;opacity:1!important;visibility:visible;pointer-events:auto!important;transform:translateX(0)!important}
+ #viewSong #audioDock>*{flex-shrink:0;min-width:0;box-sizing:border-box}
+ #viewSong #audioDock .bar-section{flex:0 0 auto!important;gap:8px!important;flex-wrap:wrap!important}
+ #viewSong #audioDock .bar-inputs{min-width:0;flex:1 1 170px;max-width:100%;flex-wrap:wrap}
+ #viewSong #audioDock .metro-dial{width:clamp(90px,13vw,150px)}
+ #viewSong #audioDock .metro-dial-row{gap:8px}
+ #viewSong #audioDock .metro-dial-row button{min-width:34px;min-height:36px}
+ #viewSong #audioDock .metro-beats span{min-width:0}
+ #viewSong #audioDock .metro-sounds button{flex:1 1 28%;min-width:0}
+ #viewSong:has(#audioDock.show-rack) .fab-container{right:calc(clamp(290px,32vw,430px) + 16px)!important}
+}
+#mobilePadsScreen .mobile-pad-main{background:radial-gradient(ellipse at 50% 0%,#078be8,#134cb2 45%,#102f70 82%)!important;border:1px solid #68c5ff75!important;box-shadow:0 14px 40px #0759d52e!important;border-radius:28px!important}
+#mobilePadNote{background:linear-gradient(155deg,#45caff,#1b58e7)!important;border:3px solid #b2e9ff8c!important;box-shadow:0 8px 25px #093c9b80,inset 0 1px 3px #ffffff55!important}
+#mobilePadsScreen .mobile-pad-grid button{background:#183e82!important;border-color:#7dbdff4d!important;color:#f0f8ff!important}
+#mobilePadsScreen .mobile-pad-grid button[aria-pressed=true]{background:linear-gradient(130deg,#24d7ff,#2870ff)!important;border-color:#a9eaff!important;box-shadow:0 4px 16px #23bfff65}
+.pad-studio,.metro-studio{background:linear-gradient(150deg,#1d50a0,#112c62 72%)!important;border-color:#71afff60!important;border-radius:20px!important;box-shadow:inset 0 1px 0 #ffffff19,0 8px 20px #04102b26}
+.pad-studio-heading span,.metro-studio-head small{color:#9be6ff!important}
+.pad-studio-profiles button,.metro-sounds button{background:#214b86!important;border-color:#79b4ff40!important;color:#fff!important}
+.pad-studio-profiles button[aria-pressed=true],.metro-sounds button[aria-pressed=true]{background:linear-gradient(125deg,#0caef5,#285ef3)!important;border-color:#90e0ff!important;box-shadow:0 4px 12px #0866ed40}
+.pad-studio-wave i{background:linear-gradient(#c2f4ff,#2a8eff)!important}
+.metro-dial{background:repeating-conic-gradient(from -135deg,#b8ddff55 0deg 2deg,transparent 2deg 9deg),linear-gradient(145deg,#2667c4,#123778)!important;border-color:#7dc8ff80!important;box-shadow:0 10px 24px #04143880!important}
+.metro-dial-center{background:linear-gradient(145deg,#37adfb,#215bd6)!important;border-color:#a1dfff70!important;box-shadow:inset 0 1px 3px #ffffff40}
+.metro-dial-ring:before{background:#d3f8ff!important}
+.metro-dial-row button,.metro-tap{background:#24559a!important;border-color:#75baff70!important}
+.metro-beats span{background:#1e4787!important;border-color:#82b8ff50!important}
+.metro-beats span.beat-active{background:#27c4ff!important;color:#fff!important}
+.metro-beats span:first-child.beat-active{background:#42e3b3!important;color:#082a25!important}
+#padCapsule{width:100%!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px!important;height:auto!important;min-height:0!important;max-width:none!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;box-sizing:border-box}
+#padTriggerBtn{display:flex!important;align-items:center;justify-content:center;gap:7px;width:100%!important;min-width:0!important;min-height:52px!important;height:auto!important;padding:9px 6px!important;border:1px solid #73d6ff80!important;border-radius:14px!important;background:linear-gradient(125deg,#11baff,#245bf0)!important;color:white!important;font:700 13px Outfit,system-ui!important;box-shadow:0 6px 16px #1267ff38!important}
+#padTriggerBtn[aria-pressed=true]{background:linear-gradient(125deg,#e35173,#b62f62)!important;border-color:#f99bb2!important}
+#padCapsule .pad-select-zone{position:relative!important;display:grid!important;grid-template-columns:18px minmax(0,1fr);grid-template-rows:auto auto;gap:2px 6px;align-items:center;width:100%!important;min-width:0!important;height:auto!important;padding:7px 9px!important;box-sizing:border-box;background:#204c88!important;border:1px solid #72aeff70!important;border-radius:14px!important;color:#fff!important}
+#padCapsule .pad-select-zone label{font:600 10px Outfit,system-ui;color:#c3e5ff;grid-column:2}
+#padCapsule .pad-select-zone .pad-tone-icon{position:static!important;grid-row:1 / span 2;grid-column:1;transform:none!important;color:#a9dfff!important;pointer-events:none}
+#padCapsule .pad-select-zone select{position:static!important;grid-column:2;width:100%!important;height:auto!important;opacity:1!important;color:#fff!important;background:transparent!important;border:0!important;font:700 16px Outfit,system-ui!important;appearance:auto!important;cursor:pointer;padding:0!important}
+#padCapsule .pad-select-zone select option{background:#133668;color:#fff}
+#padCapsule .pad-select-zone .fa-chevron-down{display:none!important}
+@media(max-width:767px){
+ #phoneMusicSheet{background:linear-gradient(155deg,#174f9c,#102b60 80%)!important;border:1px solid #74b7ff75!important;box-shadow:0 12px 45px #030d2866!important;border-radius:25px!important}
+ #phoneMusicSheet .phone-music-sheet-head{background:#174b91!important;border-color:#73b1fc44!important}
+ #phoneMusicSheet .phone-music-sheet-head button{background:#2866ba!important;border-color:#83c7ff60!important}
+ #phoneMusicSheet .phone-music-volume{background:#1b427d!important}
+ #phoneMusicBar{background:#0e2954!important;border-color:#487fc85c!important}
+ #phoneMusicBar button{background:#1a4077!important;border-color:#6d9ed24d!important}
+ #phoneMusicBar button[aria-expanded=true]{background:linear-gradient(125deg,#17bfff,#2457ef)!important;color:#fff!important}
+ #phoneMusicSheet .metro-studio-head{display:none}
+ #phoneMusicSheet .metro-dial{width:clamp(106px,19vh,158px)}
+ #phoneMusicSheet .metro-studio{gap:8px}
+ #phoneMusicSheet .metro-sounds button{min-width:0}
+}
+@media(prefers-reduced-motion:no-preference){#phoneMusicSheet:not([hidden]){animation:blueSheet .22s ease-out}@keyframes blueSheet{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}}
+@media(prefers-reduced-motion:reduce){#viewSong #audioDock{transition:none!important}}
