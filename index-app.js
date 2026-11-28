@@ -233,6 +233,7 @@ document.addEventListener('DOMContentLoaded', () => {
         function cerrarSesion() {
             Modal.confirm("¿Salir?", "¿Cerrar sesión actual?", "👋").then(res => { 
                 if(res) {
+                    stopPadSmoothly();window.AlabanzaMobile?.stopPad();
                     firebase.auth().signOut().then(() => location.reload()); 
                 }
             });
@@ -747,7 +748,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const nuevoId = listaNavegacionActual[nuevoIndice];
                 document.getElementById('songContent').style.opacity = 0.5;
                 setTimeout(() => {
-                    actualizarVistaCancion(nuevoId);
+                    if(document.getElementById('viewSong').style.display==='flex'&&listaNavegacionActual[indiceNavegacion]===nuevoId)actualizarVistaCancion(nuevoId);
                     document.getElementById('songContent').style.opacity = 1;
                 }, 150);
             }
@@ -1666,6 +1667,11 @@ function updateTimeSig(val) {
     reiniciarMetronomo();
 }
 
+function normalizarTonoPad(tone){
+    const root=String(tone||'C').match(/^[A-G][#b]?/)?.[0]||'C';
+    const flats={'C#':'Db','D#':'Eb','F#':'Gb','G#':'Ab','A#':'Bb','Cb':'B','Fb':'E','E#':'F','B#':'C'};
+    return flats[root]||root;
+}
 function togglePad() { 
     initAudio(); // ¡Faltaba esto! Es lo que "despierta" el motor de audio
     isPadOn = !isPadOn; 
@@ -1724,7 +1730,7 @@ async function primePadLocal(key) {
 }
 window.addEventListener('alabanza:song-opened',event=>{
     const tone=event.detail?.song?.tonoOriginal;
-    if(typeof tone==='string')void primePadLocal(tone).catch(()=>{});
+    if(typeof tone==='string')void primePadLocal(normalizarTonoPad(tone)).catch(()=>{});
 });
 
 
@@ -1827,8 +1833,9 @@ function stopPadSmoothly() {
 
 document.getElementById('padVolumeSlider').addEventListener('input', function(e) {
     if (activeGain) {
-        activeGain.gain.cancelScheduledValues(audioCtx.currentTime);
-        activeGain.gain.setValueAtTime(this.value, audioCtx.currentTime);
+        if(activeGain.gain.cancelAndHoldAtTime)activeGain.gain.cancelAndHoldAtTime(audioCtx.currentTime);
+        else activeGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        activeGain.gain.setTargetAtTime(Number(this.value),audioCtx.currentTime,.08);
     }
 });
 
@@ -1898,7 +1905,7 @@ function toggleVolPopup(popupId) {
             updateTimeSig(cancionActual.compas);
 
             // Tono Pad
-            const tonoPad = cancionActual.tonoOriginal || 'C';
+            const tonoPad = normalizarTonoPad(cancionActual.tonoOriginal);
             currentPadKey = tonoPad; 
             const selectPad = document.getElementById('padKeySelect');
             if(selectPad) selectPad.value = tonoPad;
