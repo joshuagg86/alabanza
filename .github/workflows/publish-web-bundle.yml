@@ -29,12 +29,18 @@ jobs:
           export ALABANZA_UPDATE_VERSION="1.0.$(date +%s)"
           echo "BUNDLE_VERSION=$ALABANZA_UPDATE_VERSION" >> "$GITHUB_ENV"
           npm run build
-          npx --yes @capgo/cli@8.76.0 bundle zip mx.icegh.alabanza.preview --path www --bundle "$ALABANZA_UPDATE_VERSION" --name alabanza --key-v2 --json
-          ZIP="$(find . -maxdepth 1 -name '*.zip' -print -quit)"
-          test -n "$ZIP"
           mkdir -p release
+          npx --yes @capgo/cli@8.76.0 bundle zip mx.icegh.alabanza.preview --path www --bundle "$ALABANZA_UPDATE_VERSION" --name alabanza --key-v2 --json > /tmp/alabanza-bundle.json
+          cat /tmp/alabanza-bundle.json
+          ZIP="$(node -p 'JSON.parse(require("fs").readFileSync("/tmp/alabanza-bundle.json","utf8")).filename')"
+          if [ ! -f "$ZIP" ] && [ -f "$ZIP.zip" ]; then ZIP="$ZIP.zip"; fi
+          if [ ! -f "$ZIP" ]; then echo "::error::Bundle file missing: $ZIP"; ls -la; exit 1; fi
           mv "$ZIP" release/alabanza.zip
           unzip -tq release/alabanza.zip
+          unzip -Z1 release/alabanza.zip | grep -Fx index.html
+          ACTUAL="$(sha256sum release/alabanza.zip | cut -d ' ' -f 1)"
+          EXPECTED="$(node -p 'JSON.parse(require("fs").readFileSync("/tmp/alabanza-bundle.json","utf8")).checksum')"
+          test "$ACTUAL" = "$EXPECTED" || { echo "::error::Bundle checksum mismatch"; exit 1; }
           npm run update:sign -- release/alabanza.zip "$ALABANZA_UPDATE_VERSION" release/manifest.json
       - name: Publish release
         env:
