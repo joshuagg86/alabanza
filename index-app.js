@@ -1561,7 +1561,7 @@ function reiniciarMetronomo() {
 function toggleSubdivision() {
     isSubdivisionOn = !isSubdivisionOn;
     actualizarControlesRitmo();
-    reiniciarMetronomo();
+    reiniciarMetronomo();window.AlabanzaMetroStudio?.refresh();
 }
 
 function toggleMetronome() {
@@ -1584,6 +1584,7 @@ function toggleMetronome() {
         clicksProgramados.forEach(osc => { try { osc.stop(); } catch (_) {} });
         clicksProgramados.clear();
     }
+    window.AlabanzaMetroStudio?.refresh();
 }
 
 function nextNote() {
@@ -1600,41 +1601,24 @@ function scheduleNote(time) {
 
     const paso = Ritmo.paso(currentTimeSig, currentBpm, isSubdivisionOn, currentBeat);
     const generacion = metronomeGeneration;
-    // --- SONIDOS DIFERENTES ---
-    // 1. Beat 1 (Fuerte - TIC)
-    if (paso.acento) {
-        osc.frequency.value = 1500; 
-        gain.gain.value = 1;
-    } 
-    // 2. Subdivisión (Contratiempo - tuc suave)
-    // Integer tick positions prevent drift in compound subdivisions.
-    else if (!paso.principal) {
-        osc.frequency.value = 800; 
-        osc.type = 'sine'; // Onda suave
-        gain.gain.value = 0.3; // Volumen bajo
-    } 
-    // 3. Beats normales (2, 3, 4 - tac)
-    else {
-        osc.frequency.value = 1000; 
-        gain.gain.value = 0.7; 
-    }
-
-    const masterVol = document.getElementById('metroVolumeSlider').value;
-    gain.gain.setValueAtTime(gain.gain.value * masterVol, time);
-    
-    // Evitar "pop" al final del sonido
-    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
-
+    const profile=window.AlabanzaMetroStudio?.sound()||{type:'sine',freq:1000,decay:.05};
+    osc.type=profile.type;
+    osc.frequency.value=profile.freq*(paso.acento?1.5:paso.principal?1:.75);
+    const volume=Number(document.getElementById('metroVolumeSlider').value);
+    const peak=Math.max(.0001,volume*(paso.acento?.65:paso.principal?.42:.18));
+    gain.gain.setValueAtTime(.0001,time);
+    gain.gain.linearRampToValueAtTime(peak,time+.002);
+    gain.gain.exponentialRampToValueAtTime(.0001,time+profile.decay);
     clicksProgramados.add(osc);
-    osc.onended = () => clicksProgramados.delete(osc);
-    osc.start(time);
-    osc.stop(time + 0.05);
-
+    osc.onended=()=>{clicksProgramados.delete(osc);osc.disconnect();gain.disconnect();};
+    osc.start(time);osc.stop(time+profile.decay+.005);
+    const pulseIndex=Math.floor(currentBeat/(isSubdivisionOn?Ritmo.compases[currentTimeSig].subdivision:1));
     // LED follows main pulses; capture the scheduled accent before advancing.
     if (paso.principal) {
         const drawTime = (time - audioCtx.currentTime) * 1000;
         setTimeout(() => {
             if (!isMetronomeOn || generacion !== metronomeGeneration) return;
+            window.AlabanzaMetroStudio?.pulse(pulseIndex);
             const led = document.getElementById('tempoLed');
             if(led) {
                 led.classList.add('flash');
@@ -1659,7 +1643,7 @@ function scheduler() {
 function updateBpm(val) {
     currentBpm = Ritmo.bpm(val);
     document.getElementById('bpmInput').value = currentBpm;
-    reiniciarMetronomo();
+    reiniciarMetronomo();window.AlabanzaMetroStudio?.refresh();
 }
 function updateTimeSig(val) {
     currentTimeSig = Ritmo.compas(val);
@@ -1906,7 +1890,7 @@ function toggleVolPopup(popupId) {
             // Preserve stored BPM values and interpret compound meters by main pulse.
             currentBpm = Ritmo.bpm(cancionActual.bpm);
             document.getElementById('bpmInput').value = currentBpm;
-            updateTimeSig(cancionActual.compas);
+            updateTimeSig(cancionActual.compas);window.AlabanzaMetroStudio?.refresh();
 
             // Tono Pad
             const tonoPad = normalizarTonoPad(cancionActual.tonoOriginal);

@@ -10,18 +10,14 @@ function showPads(){
   if(panel)return panel;
   panel=document.createElement('section');panel.id='mobilePadsScreen';panel.className='mobile-pads-screen';
   panel.hidden=true;
-  panel.innerHTML='<div class="mobile-pads-head"><span class="mobile-eyebrow">AMBIENTE DE ALABANZA</span><h1>Pads</h1><p>Selecciona un tono, reproduce y descarga tus pads para usarlos sin conexión.</p></div><div class="mobile-pad-main"><div class="mobile-pad-note" id="mobilePadNote">C</div><div id="mobilePadState" role="status">Selecciona un tono para comenzar.</div><button type="button" id="mobilePadPlay" class="mobile-pad-primary"><i class="fas fa-play" aria-hidden="true"></i> Reproducir pad</button><button type="button" id="mobilePadDownload" class="mobile-pad-secondary"><i class="fas fa-download" aria-hidden="true"></i> Descargar este tono</button></div><div class="mobile-pad-grid" id="mobilePadGrid" role="group" aria-label="Tonos disponibles"></div>';
+  panel.innerHTML='<div class="mobile-pads-head"><span class="mobile-eyebrow">AMBIENTE DE ALABANZA</span><h1>Pads</h1><p>Toca un tono para reproducirlo. Tócalo otra vez para detenerlo.</p></div><div class="mobile-pad-main"><div class="mobile-pad-note" id="mobilePadNote">C</div><div id="mobilePadState" role="status">Selecciona un tono para comenzar.</div><button type="button" id="mobilePadDownload" class="mobile-pad-secondary"><i class="fas fa-download" aria-hidden="true"></i> Descargar este tono</button></div><div class="mobile-pad-grid" id="mobilePadGrid" role="group" aria-label="Tonos disponibles"></div>';
   document.getElementById('viewList')?.appendChild(panel);
   for(const key of TONES){
     const button=document.createElement('button');
     button.type='button';button.dataset.tone=key;button.textContent=key;
-    button.addEventListener('click',()=>{padKey=key;updatePad();void warmPad(key).catch(()=>{});if(padPlaying||padLoading)startPad().catch(e=>message(padError(e)));});
+    button.addEventListener('click',()=>{if(key===padKey&&(padPlaying||padLoading)){stopPad();return;}padKey=key;void startPad().catch(e=>{stopPad();message(padError(e));});});
     $('mobilePadGrid').appendChild(button);
   }
-  $('mobilePadPlay').addEventListener('click',async()=>{
-    if(padPlaying||padLoading){stopPad();return;}
-    try{await startPad();}catch(e){message(padError(e));}
-  });
   $('mobilePadDownload').addEventListener('click',async()=>{
     const button=$('mobilePadDownload');
     button.disabled=true;
@@ -36,13 +32,15 @@ function showPads(){
   const all=document.createElement('button');all.id='mobilePadDownloadAll';all.className='mobile-pad-secondary';all.type='button';all.textContent='Descargar todos';$('mobilePadDownload').after(all);
   const progress=document.createElement('progress');progress.id='padDownloadProgress';progress.max=12;progress.hidden=true;all.after(progress);
   all.onclick=downloadAll;
+  const actions=document.createElement('div');actions.className='pad-library-actions';$('mobilePadDownload').before(actions);actions.append($('mobilePadDownload'),all);
+  panel.querySelector('.mobile-pad-main').append($('mobilePadGrid'));
   window.AlabanzaPadStudio?.mount(panel.querySelector('.mobile-pad-main'), 'library');
   updatePad();return panel;
 }
 let downloadingAll=false;
 async function refreshDownloadCount(){
  const button=$('mobilePadDownloadAll');if(!button||downloadingAll)return;
- try{const entries=await window.AlabanzaAudioOffline.entries();const count=TONES.filter(k=>entries.some(e=>e.kind==='pad'&&e.tone===k)).length;button.textContent=count===12?'✓ Todos descargados':'Descargar todos · '+count+'/12';button.disabled=count===12;}catch(_){}
+ try{const entries=await window.AlabanzaAudioOffline.entries();const count=TONES.filter(k=>entries.some(e=>e.kind==='pad'&&e.tone===k)).length;button.textContent=count===12?'✓ Todos descargados':'Descargar todos · '+count+'/12';button.disabled=count===12;button.hidden=count===12;}catch(_){}
 }
 async function downloadAll(){
  if(downloadingAll)return;const button=$('mobilePadDownloadAll'),one=$('mobilePadDownload'),progress=$('padDownloadProgress');
@@ -113,12 +111,11 @@ async function startPad(){
 async function updatePad(){
   if(!$('mobilePadNote'))return;
   $('mobilePadNote').textContent=padKey;
-  $('mobilePadPlay').innerHTML=(padPlaying||padLoading)?'<i class="fas fa-stop"></i> Detener pad':'<i class="fas fa-play"></i> Reproducir pad';
-  for(const button of document.querySelectorAll('#mobilePadGrid button'))button.setAttribute('aria-pressed',String(button.dataset.tone===padKey));
+  for(const button of document.querySelectorAll('#mobilePadGrid button')){const active=button.dataset.tone===padKey&&(padPlaying||padLoading);button.setAttribute('aria-pressed',String(active));button.setAttribute('aria-label',(active?'Detener pad ':'Reproducir pad ')+button.dataset.tone);button.classList.toggle('pad-loading',active&&padLoading);}
   const chosen=padKey;
   try{
     const saved=await window.AlabanzaAudioOffline?.getPad(chosen);
-    if(chosen===padKey)$('mobilePadDownload').textContent=saved?'✓ Descargado':'↓ Descargar este tono';
+    if(chosen===padKey){$('mobilePadDownload').hidden=!!saved;$('mobilePadDownload').textContent='↓ Descargar este tono';}
   }catch(_){}
 }
 function init(){

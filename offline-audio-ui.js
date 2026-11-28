@@ -50,12 +50,14 @@
  }
  function closeDownloads(scroll=true){const p=$('offlineAudioPanel');if(p)p.hidden=true;$('viewList')?.classList.remove('show-downloads');if(scroll){window.AlabanzaMobile?.selectTab(typeof tabActual==='string'?tabActual:'home');window.scrollTo(0,0);}}
  async function showDownloads(){window.AlabanzaMobile?.stopPad();panel().hidden=false;$('viewList').classList.remove('mobile-show-pads');if($('mobilePadsScreen'))$('mobilePadsScreen').hidden=true;$('viewList').classList.add('show-downloads');window.scrollTo(0,0);await render();}
+ let padCheck=0;
+ async function refreshReaderPad(){const button=$('downloadSelectedPad'),tone=$('padKeySelect')?.value;if(!button||!tone)return;const seq=++padCheck;button.hidden=true;try{const saved=await window.AlabanzaAudioOffline.getPad(tone);if(seq===padCheck)button.hidden=!!saved;}catch(_){if(seq===padCheck)button.hidden=false;}}
  function init(){
    const pad=$('padCapsule');
    if(pad&&!$('downloadSelectedPad')){
      const button=document.createElement('button');button.type='button';
      button.id='downloadSelectedPad';button.className='offline-save-button';
-     button.textContent='Descargar pad';
+     button.textContent='Descargar pad';button.hidden=true;
      button.addEventListener('click',async()=>{
        const tone=$('padKeySelect')?.value;if(!tone)return;
        button.disabled=true;
@@ -65,13 +67,16 @@
          await window.AlabanzaAudioOffline.downloadPad(tone,text=>{button.textContent=text;});
          button.textContent='✓ Pad '+tone+' guardado';
        }catch(error){button.textContent=!navigator.onLine?'Sin conexión':String(error.message||'Error al descargar');}
-       finally{button.disabled=false;}
+       finally{button.disabled=false;await refreshReaderPad();}
      });
      pad.parentElement?.appendChild(button);
+     $('padKeySelect')?.addEventListener('change',refreshReaderPad);
+     window.addEventListener('alabanza:song-opened',()=>queueMicrotask(refreshReaderPad));
+     void refreshReaderPad();
    }
    window.AlabanzaAudioOfflineUI={render,showDownloads,closeDownloads};
    window.addEventListener('alabanza:audio-library-changed',()=>{
-     if(!$('offlineAudioPanel')?.hidden)void render();
+     void refreshReaderPad();if($('offlineAudioPanel')&&!$('offlineAudioPanel').hidden)void render();
    });
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
