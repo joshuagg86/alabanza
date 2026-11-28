@@ -7,5 +7,14 @@
   },
   "android": {
     "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "autoDeletePrevious": false,
+      "appReadyTimeout": 30000,
+      "statsUrl": "",
+      "resetWhenUpdate": true
+    }
   }
 }
