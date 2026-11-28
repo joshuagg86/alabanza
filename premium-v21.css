@@ -171,3 +171,8 @@ html[data-app-theme] #viewList.mobile-show-pads #mobilePadsScreen:not([hidden]){
 #audioDock .metro-studio{flex-basis:100%}
 #phoneMusicSheet:has([data-panel="metronomo"]:not([hidden])){max-height:82dvh!important}
 @media(prefers-reduced-motion:no-preference){.metro-beats span,.metro-sounds button{transition:background .09s,box-shadow .09s}.metro-dial-row button:active,.metro-tap:active{transform:scale(.94)}}
+
+#downloadSelectedPad[hidden],#mobilePadDownload[hidden],#mobilePadDownloadAll[hidden]{display:none!important}
+.pad-library-actions{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.pad-library-actions:not(:has(button:not([hidden]))){display:none}
+#mobilePadGrid button.pad-loading{opacity:.65}
