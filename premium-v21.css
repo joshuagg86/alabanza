@@ -83,3 +83,6 @@ html[data-app-theme] #viewSong #viewTitle{color:#f1f7ff}
  #offlineAudioPanel .offline-lyrics-head{gap:8px}
  #offlineAudioClose{padding:8px;font-size:12px}
 }
+
+@media(max-width:767px){#viewSong.reader-phone-compact .controls-group{overflow-x:auto;scrollbar-width:none}#viewSong.reader-phone-compact .controls-group::-webkit-scrollbar{display:none}}
+#viewList.show-downloads #offlineAudioPanel:not([hidden]){display:block!important}
