@@ -135,7 +135,15 @@
             const labels = {preparing:'Preparando audio',separating:'Separando instrumentos',verifying:'Verificando pistas'};
             stage = labels[status.progress?.stage] || 'Separando instrumentos';
             percent = status.progress?.percent;
-        } else if (['pendiente','subiendo'].includes(status?.cloudState)) stage = 'Publicando pistas en la nube';
+        } else if (['pendiente','subiendo'].includes(status?.cloudState)) {
+            const p = status.cloudProgress;
+            stage = status.cloudState === 'pendiente' ? 'En espera de publicación' :
+                p?.stage === 'preparing' ? 'Comprimiendo pistas para la nube…' :
+                p?.stage === 'committing' ? 'Verificando publicación…' :
+                p?.total ? 'Subiendo pistas a la nube · '+p.completed+' de '+p.total :
+                'Publicando pistas en la nube…';
+            if (p?.stage === 'uploading' && p.completed > 0) percent = p.percent;
+        }
         else if (status?.cloudState === 'publicado') { stage = 'Pistas publicadas'; percent = 100; }
         progressCard.hidden = !song || !stage;
         const measured = Number.isFinite(percent);

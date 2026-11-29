@@ -153,6 +153,7 @@ def publish_next():
             db.execute("UPDATE publications SET status='subiendo',attempts=attempts+1 WHERE job_id=?", (job['id'],))
     if not job:
         return
+    cloud_publish.set_progress(job['song_id'], 'preparing')
     try:
         manifest = cloud_publish.publish(job['song_id'],Path(job['output']),DATA)
         with connect() as db:
@@ -163,6 +164,8 @@ def publish_next():
         with connect() as db:
             db.execute("UPDATE publications SET status='error',retry_at=?,error=? WHERE job_id=?",
                        (time.time()+60,'No se pudo subir a la nube. Revisa la configuración y vuelve a intentar.',job['id']))
+    finally:
+        cloud_publish.clear_progress(job['song_id'])
 
 
 @asynccontextmanager
@@ -256,6 +259,8 @@ def public_song(identifier):
         with connect() as db:
             publication = db.execute('SELECT * FROM publications WHERE job_id=?',(ready['id'],)).fetchone()
         response['cloudState'] = publication['status'] if publication else 'pendiente' if cloud_publish.configured() else 'sin_configurar'
+        if response['cloudState'] == 'subiendo':
+            response['cloudProgress'] = cloud_publish.get_progress(identifier)
         if publication and publication['error']:
             response['cloudError'] = publication['error']
     return response

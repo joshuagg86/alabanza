@@ -16,6 +16,25 @@ DEFAULT_URL = 'https://pkwiklslewgzcyiiyjek.supabase.co'
 PUBLIC_KEY = 'sb_publishable_TnShsBTclb7gywjrY1vv3A_Et-4Sqy-'
 _lock = threading.Lock()
 _session = None
+_publication_progress = {}
+
+
+def set_progress(song_id, stage, completed=0, total=0):
+    with _lock:
+        _publication_progress[song_id] = {
+            'stage': stage, 'completed': completed, 'total': total,
+            'percent': round(100 * completed / total) if total else None}
+
+
+def get_progress(song_id):
+    with _lock:
+        return dict(_publication_progress.get(song_id, {}))
+
+
+def clear_progress(song_id):
+    with _lock:
+        _publication_progress.pop(song_id, None)
+
 
 
 def remember_session(token, expires_at):
@@ -67,6 +86,7 @@ def publish(song_id, output, data):
             raise RuntimeError('El almacenamiento rechazó la operación (HTTP '+str(response.status_code)+').')
         return response
 
+    set_progress(song_id, 'preparing')
     export, manifest = prepare(output,data)
     existing = call('GET','/rest/v1/rehearsal_audio',params={
         'song_id':'eq.'+song_id,'select':'manifest'}).json()
@@ -77,7 +97,9 @@ def publish(song_id, output, data):
         if len(catalog) >= 7:
             raise RuntimeError('La prueba está limitada a siete canciones. No se subieron archivos nuevos.')
     prefix = song_id+'/'+manifest['version']+'/'
-    for name, stem in manifest['stems'].items():
+    total = len(manifest['stems'])
+    set_progress(song_id, 'uploading', 0, total)
+    for index, (name, stem) in enumerate(manifest['stems'].items(), 1):
         path = prefix+name+'.m4a'
         with (export/stem['file']).open('rb') as stream:
             response = session.post(url+'/storage/v1/object/'+BUCKET+'/'+quote(path,safe='/'),
@@ -90,6 +112,8 @@ def publish(song_id, output, data):
                 raise RuntimeError('Una pista remota no coincide con la copia local verificada.')
         elif not response.ok:
             raise RuntimeError('No se pudo subir una pista (HTTP '+str(response.status_code)+').')
+        set_progress(song_id, 'uploading', index, total)
+    set_progress(song_id, 'committing', total, total)
     # Only expose a version after every object has uploaded successfully.
     call('POST','/rest/v1/rpc/publish_rehearsal_audio',json={
         'p_song_id':song_id,'p_manifest':manifest})
@@ -100,6 +124,7 @@ def publish_with_session(song_id,output,data):
     token = active_session()
     if not token:
         raise RuntimeError('Abre la web con tu cuenta administrativa para continuar la subida.')
+    set_progress(song_id, 'preparing')
     export, manifest = prepare(output,data)
     headers = {'Authorization':'Bearer '+token,'apikey':PUBLIC_KEY,
                'Origin':'http://127.0.0.1:5500','Content-Type':'application/json'}
@@ -112,7 +137,10 @@ def publish_with_session(song_id,output,data):
     plan=action('prepare')
     if plan.get('alreadyPublished'):
         return manifest
-    for name,url in plan.get('uploads',{}).items():
+    uploads = plan.get('uploads',{})
+    total = len(uploads)
+    set_progress(song_id, 'uploading', 0, total)
+    for index, (name,url) in enumerate(uploads.items(), 1):
         address=urlparse(url)
         if (name not in manifest['stems'] or address.scheme!='https'
                 or address.netloc!=urlparse(DEFAULT_URL).netloc
@@ -122,5 +150,7 @@ def publish_with_session(song_id,output,data):
             response=requests.put(url,data=stream,headers={'Content-Type':'audio/mp4','x-upsert':'false'},timeout=(10,120))
         if not response.ok:
             raise RuntimeError('No se pudo subir una pista (HTTP '+str(response.status_code)+').')
+        set_progress(song_id, 'uploading', index, total)
+    set_progress(song_id, 'committing', total, total)
     action('commit')
     return manifest
