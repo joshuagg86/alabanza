@@ -109,3 +109,9 @@ html[data-app-theme] #viewSong .reader-body{min-width:0}
  body.rehearsal-modal-open > #rehearsalPanel .rehearsal-heading,#viewSong #rehearsalPanel .rehearsal-heading{background:#174b91!important;border-color:#73b1fc44!important}
  body.rehearsal-modal-open > #rehearsalPanel #rehearsalClose,#viewSong #rehearsalPanel #rehearsalClose{background:#2866ba!important;border-color:#83c7ff60!important}
 }
+
+/* Comfortable inset for mobile song cards, without changing the desktop or drag handles. */
+@media(max-width:767px){
+ html[data-app-theme] #songList .song-item,html[data-app-theme] #dashCancionesLista .song-item{padding-inline:14px!important;box-sizing:border-box}
+ html[data-app-theme] #songList .song-item .song-info,html[data-app-theme] #dashCancionesLista .song-item .song-info{min-width:0;flex:1}
+}
