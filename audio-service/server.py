@@ -212,6 +212,29 @@ def health():
     return {"status": "ok", "mode": "local"}
 
 
+def processing_progress(job):
+    """Expose only a bounded, sanitized stage and measured Demucs progress."""
+    if job["status"] == "pendiente":
+        return {"stage": "queued", "percent": None}
+    progress = {"stage": "preparing", "percent": None}
+    try:
+        with (DATA / "logs" / (job["id"] + ".log")).open("rb") as log:
+            log.seek(max(0, log.seek(0, 2) - 262144))
+            content = log.read().decode("utf-8", errors="replace")
+        if "verificando: " in content or "listo: " in content:
+            return {"stage": "verifying", "percent": None}
+        if "separando: " in content:
+            progress["stage"] = "separating"
+            # tqdm reports actual segment progress; do not count model-download bars.
+            tail = content.rsplit("separando: ", 1)[-1]
+            values = re.findall(r"(?<!\d)(\d{1,3})%\|[^\r\n]*?\|\s*[\d.]+/[\d.]+\s*\[", tail)
+            if values:
+                progress["percent"] = min(100, max(0, int(values[-1])))
+    except OSError:
+        pass
+    return progress
+
+
 def public_song(identifier):
     with connect() as db:
         song = db.execute("SELECT * FROM songs WHERE id=?", (identifier,)).fetchone()
@@ -221,6 +244,8 @@ def public_song(identifier):
         ready = db.execute("SELECT * FROM jobs WHERE id=?", (song["ready_job"],)).fetchone()
     response = {"state": pending["status"] if pending else "listo" if ready else "sin_audio",
                 "ready": bool(ready), "jobId": pending["id"] if pending else None}
+    if pending and pending["status"] in ("pendiente", "procesando"):
+        response["progress"] = processing_progress(pending)
     if pending and pending["status"] == "error":
         response["error"] = pending["error"]
     if ready:

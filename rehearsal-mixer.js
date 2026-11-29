@@ -9,7 +9,7 @@
     const el = id => document.getElementById(id);
     let song = null, user = null, engine = null, status = null, timer = null;
     let generation = 0, controller = null, frame = null, loading = false, opened = false, seeking = false;
-    let uploading = false;
+    let uploading = false, uploadPercent = null;
     let settings = names.map(() => ({ volume: 100, mute: false, solo: false }));
     const format = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
     const admin = () => Boolean(user && status?.canPublish);
@@ -46,7 +46,7 @@
                         if (shared.ready) return shared;
                     } catch (_) { /* Retain the verified local copy if the cloud is temporarily unavailable. */ }
                 }
-                if (result.ready || !cloudEnabled()) return result;
+                if (result.ready || ['pendiente','procesando','error'].includes(result.state) || !cloudEnabled()) return result;
             } catch (error) { if (!cloudEnabled()) throw error; }
         }
         if (cloudEnabled()) {
@@ -83,7 +83,8 @@
         }
         if (!response.ok) {
             const body = await response.json().catch(() => ({}));
-            throw new Error(typeof body.detail === 'string' ? body.detail : 'No se pudo acceder al audio.');
+            const error = new Error(typeof body.detail === 'string' ? body.detail : 'No se pudo acceder al audio.');
+            error.httpStatus = response.status; throw error;
         }
         return response;
     }
@@ -121,7 +122,57 @@
         if(value){paint();if(!status?.ready)refresh();}
         window.dispatchEvent(new Event('resize'));
     }
+    const progressCard = document.createElement('section');
+    progressCard.className = 'rehearsal-job-progress';
+    progressCard.hidden = true;
+    progressCard.innerHTML = '<div class="job-progress-header"><strong>Generando multitracks</strong><span></span></div><progress max="100" aria-label="Progreso de la etapa"></progress><div class="job-progress-stage" role="status"></div>';
+    el('rehearsalMessage').after(progressCard);
+    function paintProgress() {
+        let stage = '', percent = null;
+        if (uploading) { stage = 'Subiendo archivo original'; percent = uploadPercent; }
+        else if (status?.state === 'pendiente') stage = 'En cola de procesamiento';
+        else if (status?.state === 'procesando') {
+            const labels = {preparing:'Preparando audio',separating:'Separando instrumentos',verifying:'Verificando pistas'};
+            stage = labels[status.progress?.stage] || 'Separando instrumentos';
+            percent = status.progress?.percent;
+        } else if (['pendiente','subiendo'].includes(status?.cloudState)) stage = 'Publicando pistas en la nube';
+        else if (status?.cloudState === 'publicado') { stage = 'Pistas publicadas'; percent = 100; }
+        progressCard.hidden = !song || !stage;
+        const measured = Number.isFinite(percent);
+        const bar = progressCard.querySelector('progress');
+        if (measured) bar.value = Math.max(0,Math.min(100,percent)); else bar.removeAttribute('value');
+        progressCard.querySelector('span').textContent = measured ? Math.round(percent)+'%' : '';
+        const label = progressCard.querySelector('.job-progress-stage');
+        if (label.textContent !== stage) label.textContent = stage;
+    }
+    async function uploadOriginal(identifier, file, current) {
+        if (!local) throw new Error('La carga requiere el servicio local.');
+        const activeUser = firebase.auth().currentUser;
+        if (!activeUser) throw new Error('Inicia sesión para acceder al audio.');
+        const token = await activeUser.getIdToken();
+        return new Promise((resolve,reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', endpoint+'/songs/'+encodeURIComponent(identifier)+'/audio');
+            xhr.setRequestHeader('Authorization','Bearer '+token);
+            xhr.setRequestHeader('Content-Type',/\.wav$/i.test(file.name)?'audio/wav':'audio/mpeg');
+            xhr.upload.onprogress = event => {
+                if (current === generation && uploading && event.lengthComputable) {
+                    uploadPercent = Math.round(event.loaded/event.total*100); paintProgress();
+                }
+            };
+            xhr.onload = () => {
+                if (xhr.status >= 200 && xhr.status < 300) return resolve();
+                let detail; try { detail = JSON.parse(xhr.responseText).detail; } catch (_) {}
+                const error = new Error(typeof detail==='string'?detail:'No se pudo subir el audio.');
+                error.httpStatus = xhr.status; reject(error);
+            };
+            xhr.onerror = () => reject(new Error('Inicia el servicio de audio en tu Mac y pulsa Actualizar.'));
+            xhr.onabort = () => reject(new Error('Carga cancelada.'));
+            xhr.send(file);
+        });
+    }
     function paint() {
+        paintProgress();
         const busy = loading || ['pendiente', 'procesando'].includes(status?.state);
         el('rehearsalUpload').hidden = !admin();
         el('rehearsalUpload').disabled = busy || !local;
@@ -193,6 +244,7 @@
             message(!navigator.onLine?'Sin conexión':error.message, true);
             paint();
             el('rehearsalSummary').textContent = local ? 'Servicio local sin conectar' : 'No se pudo consultar el audio en la nube';
+            if (['pendiente','procesando'].includes(status?.state) || ['pendiente','subiendo'].includes(status?.cloudState)) timer = setTimeout(refresh,2500);
         }
     }
     function releaseAudio() {
@@ -346,21 +398,28 @@
         const current = generation, identifier = song.id;
         clearTimeout(timer);
         uploading = true;
+        uploadPercent = 0;
         loading = true;
         openPanel(true);
         paint();
         message('Subiendo «' + file.name + '»… Después separaremos los instrumentos y subiremos las pistas a la nube. No cierres esta página.');
         try {
-            await request('/songs/' + encodeURIComponent(identifier) + '/audio', {
-                method: 'POST', headers: { 'Content-Type': /\.wav$/i.test(file.name) ? 'audio/wav' : 'audio/mpeg' }, body: file });
+            await uploadOriginal(identifier, file, current);
             if (current !== generation) return;
             uploading = false;
             loading = false;
+            status = {...status,state:'pendiente',progress:{stage:'queued',percent:null}};
+            paint();
             await refresh();
         } catch (error) {
             if (current !== generation) return;
             uploading = false;
-            loading = false; paint(); message(error.message, true);
+            loading = false;
+            if (error.httpStatus === 409 && /ya se está procesando/i.test(error.message)) {
+                status = {...status,state:'procesando'};
+                message('Esta canción ya está en proceso. Consultando progreso…');
+                paint(); await refresh();
+            } else { paint(); message(error.message, true); }
         } finally { el('rehearsalFile').value = ''; }
     }
     names.forEach(([name, label, icon], index) => {
@@ -457,7 +516,7 @@
             paint(); refresh();
         },
         cerrar() {
-            generation++; clearTimeout(timer); uploading = false; releaseAudio(); status = null; song = null; user = null;
+            generation++; clearTimeout(timer); uploading = false; uploadPercent = null; releaseAudio(); status = null; song = null; user = null; paintProgress();
             openPanel(false); el('rehearsalEntry').hidden = true;
         }
     };
