@@ -92,10 +92,6 @@ def publish(song_id, output, data):
         'song_id':'eq.'+song_id,'select':'manifest'}).json()
     if existing and existing[0]['manifest'].get('version') == manifest['version']:
         return manifest
-    if not existing:
-        catalog = call('GET','/rest/v1/rehearsal_audio',params={'select':'song_id'}).json()
-        if len(catalog) >= 7:
-            raise RuntimeError('La prueba está limitada a siete canciones. No se subieron archivos nuevos.')
     prefix = song_id+'/'+manifest['version']+'/'
     total = len(manifest['stems'])
     set_progress(song_id, 'uploading', 0, total)

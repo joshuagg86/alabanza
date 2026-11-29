@@ -79,11 +79,6 @@ Deno.serve(async request => {
     const previous=await supabase.from('rehearsal_audio').select('manifest').eq('song_id',song).maybeSingle();
     if (previous.error) return reply({detail:'No se pudo consultar el audio.'},503);
     if (previous.data?.manifest?.version===m.version) return reply({alreadyPublished:true});
-    if (!previous.data) {
-      const count=await supabase.from('rehearsal_audio').select('song_id',{count:'exact',head:true});
-      if (count.error) return reply({detail:'No se pudo verificar el límite del piloto.'},503);
-      if ((count.count || 0)>=7) return reply({detail:'La prueba admite siete canciones.'},409);
-    }
     const prefix=`${song}/${m.version}`;
     const listing=await supabase.storage.from('ensayo-audio').list(prefix,{limit:100});
     if (listing.error) return reply({detail:'No se pudo verificar el almacenamiento.'},503);
@@ -105,7 +100,7 @@ Deno.serve(async request => {
       if (!file || Number(file.metadata?.size)!==m.stems[name].bytes) return reply({detail:'Aún faltan pistas por subir.'},409);
     }
     const commit=await supabase.rpc('publish_rehearsal_audio',{p_song_id:song,p_manifest:m});
-    if (commit.error) return reply({detail:'No se pudo publicar el audio; revisa el límite del piloto.'},409);
+    if (commit.error) return reply({detail:'No se pudo registrar la publicación del audio.'},409);
     return reply({published:true});
   }
   const {data,error} = await supabase.from('rehearsal_audio').select('manifest').eq('song_id',song).maybeSingle();

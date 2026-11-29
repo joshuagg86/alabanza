@@ -28,14 +28,14 @@ class CloudTests(unittest.TestCase):
         session=Mock()
         def response(value):
             return Mock(ok=True,json=lambda:value,status_code=200)
-        session.request.side_effect=[response([]),response([]),response(None)]
+        session.request.side_effect=[response([]),response(None)]
         session.post.return_value=response(None)
         with patch.dict('os.environ',{'ALABANZA_SUPABASE_SERVICE_KEY':'private-test-key'}), \
              patch.object(cloud_publish.requests,'Session',return_value=session), \
              patch.object(cloud_publish,'prepare',return_value=self.fake_export()):
             cloud_publish.publish('song',self.root,self.root)
         methods=[item[0] for item in session.method_calls if item[0] in ('post','request')]
-        self.assertEqual(methods,['request','request','post','request'])
+        self.assertEqual(methods,['request','post','request'])
         self.assertIn('/rpc/publish_rehearsal_audio',session.request.call_args.args[1])
 
     def test_upload_failure_never_publishes_manifest(self):
@@ -47,7 +47,7 @@ class CloudTests(unittest.TestCase):
              patch.object(cloud_publish,'prepare',return_value=self.fake_export()):
             with self.assertRaisesRegex(RuntimeError,'503'):
                 cloud_publish.publish('song',self.root,self.root)
-        self.assertEqual(session.request.call_count,2)
+        self.assertEqual(session.request.call_count,1)
 
     def test_existing_version_does_not_upload_twice(self):
         export,manifest=self.fake_export()
