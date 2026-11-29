@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alabanza-v53';
+const CACHE_NAME = 'alabanza-v54';
 
 // Generamos la lista de pads automáticamente
 const PADS = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'].map(t => `./pads/${t}.mp3`);

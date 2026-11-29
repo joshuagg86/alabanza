@@ -71,8 +71,15 @@
  function volume(sectionNode,id,label){
    const slider=$(id);if(!slider)return;
    const row=document.createElement('div');row.className='phone-music-volume';
+   row.classList.add('audio-master-fader');
+   const heading=document.createElement('div');
    const text=document.createElement('label');text.textContent=label;text.htmlFor=id;
-   row.appendChild(text);move(slider,row);sectionNode.appendChild(row);
+   const icon=document.createElement('i');icon.className='fas fa-volume-up';icon.setAttribute('aria-hidden','true');text.prepend(icon);
+   const output=document.createElement('output');
+   const refresh=()=>{output.textContent=Math.round(Number(slider.value)*100)+'%';};
+   row.addEventListener('input',refresh);
+   heading.append(text,output);row.appendChild(heading);
+   move(slider,row);sectionNode.appendChild(row);refresh();
  }
  function initialize(){
    if(bar||!$('viewSong'))return;
@@ -99,8 +106,8 @@
    const padPanel=section('pads'),metroPanel=section('metronomo');
    const metroHelp=$('metronomeHelp');
    if(metroHelp)move(metroHelp,metroPanel);
-   move(metro,metroPanel);
    volume(metroPanel,'metroVolumeSlider','Volumen del metrónomo');
+   move(metro,metroPanel);
    move(pads,padPanel);
 
    content.append(padPanel,metroPanel);

@@ -85,3 +85,27 @@ html[data-app-theme] #viewSong .reader-body{min-width:0}
 .metro-field:focus-within{border-color:#94dfff;box-shadow:0 0 0 2px #3295ff40}
 #viewSong #audioDock .bar-section.left .bar-btn-play,#phoneMusicSheet .bar-section.left .bar-btn-play{border-radius:15px;min-width:46px;min-height:50px}
 @media(max-width:767px){.metro-field{padding:7px}.metro-field .input-compact,.metro-field .select-compact{font-size:18px}}
+
+/* Consistent blue audio tools; phone mixer is portal-mounted outside the reader. */
+#rehearsalPanel{background:linear-gradient(155deg,#174f9c,#102b60 72%)!important;color:#f0f8ff!important;border-color:#75b8ff60!important}
+#rehearsalPanel .rehearsal-heading{color:#fff}
+#rehearsalPanel .rehearsal-eyebrow,#rehearsalPanel .mix-channel-title i{color:#9be6ff}
+#rehearsalPanel .rehearsal-message,#rehearsalPanel .rehearsal-connection,#rehearsalPanel .rehearsal-times,#rehearsalPanel .rehearsal-preset-label,#rehearsalPanel .rehearsal-footnote,#rehearsalPanel .mix-channel-title output{color:#c1dfff}
+#rehearsalPanel .rehearsal-message[data-error=true]{color:#ffc0c0}
+#rehearsalPanel button,#rehearsalPanel select{background:#204b86;border-color:#79b4ff60;color:#f4faff}
+#rehearsalPanel select option{background:#173b71;color:#fff}
+#rehearsalPanel #rehearsalPlay{background:linear-gradient(125deg,#0caef5,#285ef3);border-color:#90e0ff;box-shadow:0 5px 18px #0866ed40}
+#rehearsalPanel .mix-channel{background:linear-gradient(145deg,#214e91,#173b73);border-color:#79b4ff55;box-shadow:inset 0 1px 0 #ffffff0f}
+#rehearsalPanel .mix-channel-actions button{background:#173d77;border-color:#79b4ff55}
+#rehearsalPanel .mix-channel-actions button[aria-pressed=true]{background:#6d4b27;border-color:#ffc36b;color:#fff0c9}
+#rehearsalPanel .audio-master-fader,#rehearsalPanel .rehearsal-job-progress{background:#103267;border-color:#74b7ff60}
+#rehearsalPanel input[type=range]{accent-color:#25bdff}
+#rehearsalPanel #rehearsalOfflineDownload[data-saved=true]{background:#103f50;color:#b5f7dc;border-color:#55d8a980;opacity:1}
+@media(max-width:767px){
+ #viewSong #premiumFocus,#viewSong #readerRehearsal{display:none!important}
+ #phoneMusicSheet .phone-music-volume.audio-master-fader{display:grid!important;flex:0 0 auto!important;gap:8px!important;min-height:0!important;margin:0!important;background:#103267!important;border:1px solid #74b7ff60!important}
+ #phoneMusicSheet #metroVolumeSlider{writing-mode:horizontal-tb!important;direction:ltr!important;appearance:auto!important;-webkit-appearance:auto!important;transform:none!important;width:100%!important;height:30px!important;flex:none!important}
+ body.rehearsal-modal-open > #rehearsalPanel:not([hidden]),#viewSong #rehearsalPanel:not([hidden]){background:linear-gradient(155deg,#174f9c,#102b60 80%)!important;border-color:#74b7ff75!important}
+ body.rehearsal-modal-open > #rehearsalPanel .rehearsal-heading,#viewSong #rehearsalPanel .rehearsal-heading{background:#174b91!important;border-color:#73b1fc44!important}
+ body.rehearsal-modal-open > #rehearsalPanel #rehearsalClose,#viewSong #rehearsalPanel #rehearsalClose{background:#2866ba!important;border-color:#83c7ff60!important}
+}
