@@ -1541,13 +1541,8 @@ function initAudio() {
 
 // --- LÓGICA DE SUBDIVISIÓN (BOTÓN 1/8) ---
 function actualizarControlesRitmo() {
-    const btn = document.getElementById('btnSubdivision');
-    const division = Ritmo.compases[currentTimeSig].subdivision;
-    btn.classList.toggle('active', isSubdivisionOn);
-    btn.textContent = isSubdivisionOn ? `×${division}` : 'Pulso';
-    btn.setAttribute('aria-pressed', String(isSubdivisionOn));
-    btn.setAttribute('aria-label', `Subdividir cada pulso en ${division} clics`);
-    document.getElementById('metronomeHelp').textContent = Ritmo.descripcion(currentTimeSig);
+    const description = Ritmo.descripcion(currentTimeSig);
+    document.getElementById('metronomeHelp').textContent = description.split('Subdivisión:')[0].trim();
 }
 function reiniciarMetronomo() {
     if (isMetronomeOn) { toggleMetronome(); toggleMetronome(); }
@@ -1644,7 +1639,7 @@ function updateTimeSig(val) {
     currentBeat = 0;
     document.getElementById('timeSigInput').value = currentTimeSig;
     actualizarControlesRitmo();
-    reiniciarMetronomo();
+    reiniciarMetronomo();window.AlabanzaMetroStudio?.refresh();
 }
 
 function normalizarTonoPad(tone){
@@ -1748,7 +1743,7 @@ async function playPadFile(key) {
         source.key = key; // Etiquetamos la pista actual con su tono
 
         const gainNode = audioCtx.createGain();
-        const masterVol = parseFloat(document.getElementById('padVolumeSlider').value);
+        const masterVol = 0.5;
         
         // Anclamos en 0 el inicio del nuevo pad
         gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
@@ -1802,13 +1797,7 @@ function stopPadSmoothly() {
     }
 }
 
-document.getElementById('padVolumeSlider').addEventListener('input', function(e) {
-    if (activeGain) {
-        if(activeGain.gain.cancelAndHoldAtTime)activeGain.gain.cancelAndHoldAtTime(audioCtx.currentTime);
-        else activeGain.gain.cancelScheduledValues(audioCtx.currentTime);
-        activeGain.gain.setTargetAtTime(Number(this.value),audioCtx.currentTime,.08);
-    }
-});
+
 
 function toggleVolPopup(popupId) {
     const popup = document.getElementById(popupId);

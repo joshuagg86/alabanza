@@ -61,6 +61,12 @@
             this.offset = Math.max(0, Math.min(this.duration, position));
             if (wasPlaying && this.offset < this.duration) await this.play();
         }
+        setMasterVolume(percent) {
+            const gain = this.master.gain, now = this.context.currentTime;
+            const value = Math.max(0, Math.min(100, Number(percent))) / 100 * 0.85;
+            gain.cancelScheduledValues(now);
+            gain.setTargetAtTime(value, now, 0.025);
+        }
         mix(settings) {
             const solo = settings.some(channel => channel.solo);
             settings.forEach((channel, index) => {

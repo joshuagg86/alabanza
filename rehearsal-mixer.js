@@ -266,7 +266,26 @@
         el('rehearsalTimeline').value = 0;
         el('rehearsalElapsed').textContent = '0:00';
     }
+    let masterVolume = 100;
+    try { const saved = localStorage.getItem('alabanza_mix_master'); if (saved !== null && Number.isFinite(Number(saved))) masterVolume = Math.max(0,Math.min(100,Number(saved))); } catch (_) {}
+    const masterFader = document.createElement('div');
+    masterFader.className = 'audio-master-fader';
+    masterFader.innerHTML = '<div><label for="rehearsalMasterVolume"><i class="fas fa-volume-up" aria-hidden="true"></i> Volumen general de mezcla</label><output>100%</output></div><input id="rehearsalMasterVolume" type="range" min="0" max="100" step="1" value="100">';
+    (document.querySelector('label[for="rehearsalPreset"]') || el('rehearsalPreset')).before(masterFader);
+    const masterInput = masterFader.querySelector('input'), masterOutput = masterFader.querySelector('output');
+    function paintMasterVolume() {
+        masterInput.value = masterVolume;
+        masterOutput.textContent = masterVolume+'%';
+        engine?.setMasterVolume(masterVolume);
+    }
+    masterInput.addEventListener('input', () => {
+        masterVolume = Number(masterInput.value);
+        try { localStorage.setItem('alabanza_mix_master',String(masterVolume)); } catch (_) {}
+        paintMasterVolume();
+    });
+    paintMasterVolume();
     function mix() {
+        paintMasterVolume();
         engine?.mix(settings.filter((_, index) => available().includes(names[index][0])));
         const anySolo = settings.some((channel, index) => channel.solo && available().includes(names[index][0]));
         settings.forEach((channel, index) => {

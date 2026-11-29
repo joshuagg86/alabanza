@@ -102,7 +102,7 @@
    move(metro,metroPanel);
    volume(metroPanel,'metroVolumeSlider','Volumen del metrónomo');
    move(pads,padPanel);
-   volume(padPanel,'padVolumeSlider','Volumen del pad');
+
    content.append(padPanel,metroPanel);
    sheet.append(head,content);
    document.body.append(bar,sheet);

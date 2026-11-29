@@ -334,11 +334,10 @@
                     </button>
                     
                     <div class="bar-inputs">
-                        <input type="number" aria-label="Pulsos por minuto" min="1" max="400" step="1" id="bpmInput" class="input-compact" value="120" onchange="updateBpm(this.value)">
-                        <span class="separator" aria-hidden="true">·</span>
-                        <select id="timeSigInput" aria-label="Compás del metrónomo" class="select-compact" onchange="updateTimeSig(this.value)"><option value="2/4">2/4</option><option value="3/4">3/4</option><option value="4/4" selected>4/4</option><option value="6/8">6/8</option><option value="12/8">12/8</option></select>
+                        <label class="metro-field metro-bpm-field"><span>BPM</span><input type="number" aria-label="Pulsos por minuto" min="1" max="400" step="1" id="bpmInput" class="input-compact" value="120" onchange="updateBpm(this.value)"></label>
+                        <label class="metro-field metro-signature-field"><span>Compás</span><span class="metro-select-wrap"><select id="timeSigInput" aria-label="Compás del metrónomo" class="select-compact" onchange="updateTimeSig(this.value)"><option value="2/4">2/4</option><option value="3/4">3/4</option><option value="4/4" selected>4/4</option><option value="6/8">6/8</option><option value="12/8">12/8</option></select><i class="fas fa-chevron-down" aria-hidden="true"></i></span></label>
                         
-                        <button id="btnSubdivision" class="btn-subdiv" aria-pressed="false" aria-label="Subdividir cada pulso en dos clics" onclick="toggleSubdivision()">Pulso</button>
+                        
                         
                         <div id="tempoLed" class="tempo-led-bar"></div>
                     </div>
@@ -354,14 +353,7 @@
                 </div>
 
                 <div class="bar-section right">
-                    <div class="vol-toggle-container">
-                        <button class="bar-btn-icon" onclick="toggleVolPopup('padVolPopup')">
-                            <i class="fas fa-music"></i>
-                        </button>
-                        <div id="padVolPopup" class="vol-popup right-aligned">
-                            <input type="range" id="padVolumeSlider" class="vertical-slider" min="0" max="1" step="0.01" value="0.5" orient="vertical">
-                        </div>
-                    </div>
+                    <div id="padVolPopup" hidden></div>
 
                     <div id="padCapsule" class="pad-split-capsule">
                         
