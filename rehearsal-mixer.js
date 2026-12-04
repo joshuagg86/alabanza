@@ -534,6 +534,7 @@
         mix();
     });
     window.EnsayoMusical = {
+        selahSnapshot984() { return {songId:String(song?.id||''),title:String(song?.titulo||song?.title||''),position:Math.max(0,Number(engine?.position)||0),playing:!!engine?.playing}; },
         abrir(nextSong, nextUser) {
             this.cerrar(); song = nextSong; user = nextUser;
             el('rehearsalEntry').hidden = false;
