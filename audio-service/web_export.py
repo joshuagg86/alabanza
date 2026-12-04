@@ -40,7 +40,7 @@ def prepare(output, data):
                 encoded = result/(name+'.m4a')
                 subprocess.run([ffmpeg,'-nostdin','-v','error','-i',str(output/(name+'.wav')),
                     '-map_metadata','-1','-c:a','aac','-b:a','96k','-ar','44100',
-                    '-movflags','+faststart',str(encoded)], check=True, timeout=180,
+                    '-movie_timescale','44100','-movflags','+faststart',str(encoded)], check=True, timeout=180,
                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
                 decoded = workspace/(name+'.wav')
                 subprocess.run([ffmpeg,'-nostdin','-v','error','-i',str(encoded),
