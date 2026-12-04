@@ -595,6 +595,41 @@
     const menu109=document.createElement('button');menu109.type='button';menu109.className='sectionMenu109';menu109.title='Opciones de secciones';menu109.setAttribute('aria-label','Opciones de secciones');menu109.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>';menu109.onclick=()=>{if(!sectionDialog109.open)sectionDialog109.showModal()};
     const status109=document.createElement('span');status109.className='sectionStatus109';compactTransport990.append(status109,menu109);const mirror109=()=>{status109.textContent=sections101Status.textContent;status109.title=sections101Status.textContent};new MutationObserver(mirror109).observe(sections101Status,{childList:true,characterData:true,subtree:true});mirror109();
     new MutationObserver(()=>{if(compactTransport990.hidden&&sectionDialog109.open)sectionDialog109.close()}).observe(compactTransport990,{attributes:true,attributeFilter:['hidden']});
+
+    const sections110Style=document.createElement('style');
+    sections110Style.textContent=`
+    #songStructure .structure-button.selah110-current{background:linear-gradient(135deg,#174b82,#12375e)!important;border-color:#66baff!important;color:#eaf6ff!important;box-shadow:inset 3px 0 #52b5ff,0 0 0 1px #52b5ff55!important}
+    #songContent .line-wrapper.selah110-current{background:#237bd21c!important;box-shadow:inset 3px 0 #52b5ff!important;border-radius:6px}
+    #songContent .line-wrapper.selah110-current .struct-btn{background:#164b80!important;color:#d5edff!important}
+    #songStructure .structure-button.selah110-next{border-color:#f4bb52!important;color:#ffe3a1!important;box-shadow:inset 3px 0 #f4bb52,0 0 0 1px #f4bb5255!important;animation:selah110Pulse 1.6s ease-in-out infinite}
+    #songContent .line-wrapper.selah110-next .struct-btn{outline:2px solid #f4bb52;outline-offset:2px;color:#ffe3a1!important}
+    #songStructure .structure-button.selah110-next.selah110-current{border-color:#66baff!important;box-shadow:inset 3px 0 #52b5ff,inset -3px 0 #f4bb52!important}
+    @keyframes selah110Pulse{50%{filter:brightness(1.22)}}
+    @media(prefers-reduced-motion:reduce){#songStructure .structure-button.selah110-next{animation:none}}
+    `;document.head.append(sections110Style);
+    let sections110Marked=new Map();
+    function sections110Paint(){
+        const wanted=new Map();
+        if(song&&engine&&Number.isFinite(engine.position)&&engine.duration>0){
+            const list=sections101Read(),p=engine.position;
+            const current=list.find(s=>p>=s.start&&p<s.end);
+            const q=sections101Queue;
+            const next=q&&q.engine===engine&&q.id===String(song.id)?list.find(s=>s.start===q.target.start&&s.end===q.target.end&&s.name===q.target.name):null;
+            const counts=new Map();
+            for(const b of document.querySelectorAll('#songStructure .structure-button')){
+                const name=sections102Alias(b.textContent),i=counts.get(name)||0;counts.set(name,i+1);
+                const target=list.filter(s=>sections102Alias(s.name)===name)[i];
+                if(!target)continue;
+                const classes=[];if(target===current)classes.push('selah110-current');if(target===next)classes.push('selah110-next');
+                if(!classes.length)continue;
+                wanted.set(b,classes);const line=document.getElementById(b.getAttribute('aria-controls'));if(line)wanted.set(line,classes);
+            }
+        }
+        for(const [node,classes] of sections110Marked){for(const c of classes)if(!wanted.get(node)?.includes(c))node.classList.remove(c)}
+        for(const [node,classes] of wanted){for(const c of classes)if(!sections110Marked.get(node)?.includes(c))node.classList.add(c)}
+        sections110Marked=wanted;
+    }
+    setInterval(sections110Paint,120);
     window.EnsayoMusical = {
         selahSnapshot984() { return {songId:String(song?.id||''),title:String(song?.titulo||song?.title||''),position:Math.max(0,Number(engine?.position)||0),playing:!!engine?.playing,duration:Math.max(0,Number(engine?.duration)||0),volume:masterVolume,controls:true}; },
         async selahControl988(c) {
