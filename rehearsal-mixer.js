@@ -534,7 +534,15 @@
         mix();
     });
     window.EnsayoMusical = {
-        selahSnapshot984() { return {songId:String(song?.id||''),title:String(song?.titulo||song?.title||''),position:Math.max(0,Number(engine?.position)||0),playing:!!engine?.playing}; },
+        selahSnapshot984() { return {songId:String(song?.id||''),title:String(song?.titulo||song?.title||''),position:Math.max(0,Number(engine?.position)||0),playing:!!engine?.playing,duration:Math.max(0,Number(engine?.duration)||0),volume:masterVolume,controls:true}; },
+        async selahControl988(c) {
+            if(!song||String(song.id)!==c.songId)throw Error('La canción cambió.');
+            if(c.action==='play'){if(!engine?.playing)await play();if(!engine?.playing)throw Error('No se pudo reproducir. Inicia el audio de ensayo en Alabanza primero.');}
+            else if(c.action==='pause'){engine?.pause();paint();}
+            else if(c.action==='seek'){if(!engine||!Number.isFinite(c.value)||c.value<0||c.value>engine.duration)throw Error('Carga el audio de ensayo primero.');await engine.seek(c.value);paint();}
+            else if(c.action==='volume'){if(!Number.isFinite(c.value)||c.value<0||c.value>100)throw Error('Volumen inválido.');masterVolume=c.value;try{localStorage.setItem('alabanza_mix_master',String(masterVolume))}catch{}paintMasterVolume();}
+            else throw Error('Acción inválida.');
+        },
         abrir(nextSong, nextUser) {
             this.cerrar(); song = nextSong; user = nextUser;
             el('rehearsalEntry').hidden = false;
