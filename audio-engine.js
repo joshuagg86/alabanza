@@ -6,6 +6,7 @@
             this.context = context || new (global.AudioContext || global.webkitAudioContext)();
             this.buffers = [];
             this.sources = [];
+            this.transition117 = null; this.retired117 = [];
             this.channels = [];
             this.offset = 0;
             this.startedAt = 0;
@@ -31,6 +32,7 @@
         }
         get duration() { return this.buffers[0]?.duration || 0; }
         get position() {
+            this.commit117();
             return Math.min(this.duration, this.playing
                 ? this.offset + Math.max(0, this.context.currentTime - this.startedAt) : this.offset);
         }
@@ -42,7 +44,7 @@
             this.sources = this.buffers.map((buffer, index) => {
                 const source = this.context.createBufferSource();
                 source.buffer = buffer;
-                source.connect(this.channels[index]);
+                const g=this.context.createGain();source._fade117=g;source.connect(g).connect(this.channels[index]);
                 source.start(when, this.offset);
                 return source;
             });
@@ -50,10 +52,33 @@
             this.playing = true;
         }
         pause() {
+            this.commit117(); this.cancel117();
             this.offset = this.position;
             this.playing = false;
-            this.sources.forEach(source => { try { source.stop(); } catch (_) {} source.disconnect(); });
+            this.sources.forEach(source => { try { source.stop(); } catch (_) {} source.disconnect(); source._fade117?.disconnect(); });
             this.sources = [];
+        }
+        commit117(){
+            const q=this.transition117;if(!q||this.context.currentTime<q.when)return;
+            this.transition117=null;this.sources=q.next;this.offset=q.target;this.startedAt=q.when;
+        }
+        cancel117(){
+            const q=this.transition117;this.transition117=null;
+            if(q)for(const n of q.next){try{n.stop()}catch{}n.disconnect()}
+            for(const n of this.retired117){try{n.stop()}catch{}n.disconnect()}this.retired117=[];
+        }
+        schedule117(target,at,stems){
+            this.commit117();if(!this.playing||this.transition117)throw Error('Transición no disponible');
+            const ac=this.context,when=this.startedAt+at-this.offset;
+            if(when<ac.currentTime+.012||target<0||target>=this.duration)throw Error('No hay margen para programar el salto');
+            const old=this.sources.slice(), next=[], fades={drums:.012,bass:.025,guitar:.075,piano:.09,vocals:.035,other:.10};
+            // Per-source gains preserve channel mute, solo and mixer settings.
+            for(let i=0;i<this.buffers.length;i++){
+                const d=fades[stems[i]]||.05, n=ac.createBufferSource(),g=ac.createGain();n.buffer=this.buffers[i];n.connect(g).connect(this.channels[i]);n._fade117=g;
+                g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(1,when+d);n.start(when,target);next.push(n);
+                const o=old[i];if(o){const og=o._fade117;if(!og)throw Error('Reinicia la reproducción');og.gain.cancelScheduledValues(when);og.gain.setValueAtTime(1,when);og.gain.linearRampToValueAtTime(0,when+d);o.stop(when+d);this.retired117.push(o);o.onended=()=>{o.disconnect();og.disconnect();this.retired117=this.retired117.filter(x=>x!==o)};}
+            }
+            this.transition117={when,target,next};return when;
         }
         async seek(position) {
             const wasPlaying = this.playing;
