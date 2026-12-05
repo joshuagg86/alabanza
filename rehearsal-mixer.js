@@ -556,37 +556,18 @@
     sections101Import.onclick=()=>{const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{const f=input.files[0];if(!f)return;if(f.size>500000)throw Error('Archivo demasiado grande');const x=JSON.parse(await f.text());if(!sections101Valid(x))throw Error('Archivo inválido o de otra canción');if(engine?.duration&&x.sections.some(s=>s.end>engine.duration+.05))throw Error('Los tiempos exceden el audio');if(!confirm('¿Importar '+x.sections.length+' secciones de '+x.title+' para ensayar?'))return;localStorage.setItem(sections101Key(),JSON.stringify(x));sections101Queue=null;sections101Status.textContent='Secciones importadas. Selecciona una sección durante el ensayo.'}catch(e){sections101Status.textContent=e.message}};input.click()};
     const sections101Norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
     const sections102Alias=x=>sections101Norm(x).replace(/^(estrofa|verso)([0-9]*)$/,'verso$2').replace(/^(instrumental|interludio)([0-9]*)$/,'instrumental$2').replace(/^coro[0-9]+$/,'coro');
-    let sections111Tap=null;
+    const sections118PausedOnly=true;
     const sections111Same=(a,b)=>a&&b&&a.start===b.start&&a.end===b.end&&a.name===b.name;
-    const sections111Style=document.createElement('style');
-    sections111Style.textContent='#songStructure .structure-button{touch-action:manipulation} #songStructure .structure-button.selah111-loop{outline:2px solid #52b5ff!important;outline-offset:-2px} #songStructure .structure-button.selah111-loop::after{content:"↻";display:inline-block;margin-left:6px;color:#8ed4ff;font-size:16px;font-weight:bold} #songContent .line-wrapper.selah111-loop .struct-btn{outline:2px solid #52b5ff;outline-offset:2px}';document.head.append(sections111Style);
-    document.addEventListener('click',async e=>{
-        const b=e.target.closest?.('#songStructure .structure-button');if(!b||!engine||!song||sections101Busy||engine.transition117)return;
-        const list=sections101Read(),name=sections102Alias(b.textContent),buttons=[...document.querySelectorAll('#songStructure .structure-button')].filter(x=>sections102Alias(x.textContent)===name),target=list.filter(s=>sections102Alias(s.name)===name)[buttons.indexOf(b)];
-        if(!target){if(list.length)sections101Status.textContent='No hay tiempo asociado a '+b.textContent;return}
+    document.addEventListener('click',async ev=>{
+        const b=ev.target.closest?.('#songStructure .structure-button');
+        if(!b||!engine||!song||sections101Busy||engine.playing)return;
+        const list=sections101Read(),name=sections102Alias(b.textContent),buttons=[...document.querySelectorAll('#songStructure .structure-button')].filter(x=>sections102Alias(x.textContent)===name),target=list.filter(x=>sections102Alias(x.name)===name)[buttons.indexOf(b)];
+        if(!target)return;
         if(target.end>engine.duration+.05){sections101Status.textContent='Revisa la duración de las secciones';return}
-        const id=String(song.id),eng=engine,now=performance.now(),old=sections101Queue;
-        const double=sections111Tap&&sections111Tap.engine===eng&&sections111Tap.id===id&&sections111Same(sections111Tap.target,target)&&now-sections111Tap.time<=400;
-        sections111Tap=double?null:{engine:eng,id,target,time:now};
-        if(old?.repeat&&sections111Same(old.target,target)){sections101Queue=null;sections111Tap=null;sections101Status.textContent='Repetición desactivada';return}
-        sections101Queue=null;
-        if(!eng.playing){try{await eng.seek(target.start);if(engine!==eng||String(song?.id)!==id)return;if(double)sections101Queue={engine:eng,id,target,end:musical117End(target.end,target.start,eng.position),last:eng.position,repeat:true};paint();sections101Status.textContent=double?'Repetición: '+target.name:'Sección: '+target.name}catch(err){sections101Status.textContent=err.message}return}
-        const current=list.find(s=>eng.position>=s.start&&eng.position<s.end);
-        if(!current){sections101Status.textContent='Reproduce dentro de una sección para programar el salto';return}
-        sections101Queue={engine:eng,id,target,end:musical117End(current.end,target.start,eng.position),last:eng.position,repeat:!!double};
-        if(!Number.isFinite(sections101Queue.end)){sections101Queue=null;sections101Status.textContent='No hay un límite de fase compatible antes del final';return}sections101Status.textContent=double?'Repetición: '+target.name:'Siguiente: '+target.name;
+        const eng=engine,id=String(song.id);sections101Busy=true;sections101Queue=null;
+        try{if(!eng.playing)await eng.seek(target.start);if(engine===eng&&String(song?.id)===id){paint();sections101Status.textContent='Sección: '+target.name}}catch(err){sections101Status.textContent=err.message}finally{sections101Busy=false}
     });
-    setInterval(async()=>{
-        sections101Bar.hidden=compactTransport990.hidden;const id=String(song?.id||'');
-        if(id!==sections101Last){sections101Last=id;sections101Queue=null;sections111Tap=null;sections101Status.textContent=''}
-        const q=sections101Queue;if(!q||sections101Busy)return;if(!Number.isFinite(q.end)){sections101Queue=null;return}
-        if(q.engine!==engine||q.id!==id||!sections101Read().some(s=>sections111Same(s,q.target))){sections101Queue=null;return}
-        const p=engine.position;if(q.scheduled117){if(!engine.playing){sections101Queue=null;return}if(engine.transition117)return;sections101Queue=null;if(q.repeat){const end=musical117End(q.target.end,q.target.start,p);if(Number.isFinite(end))sections101Queue={...q,end,last:p,scheduled117:false}}paint();sections101Status.textContent=(q.repeat?'Repetición: ':'Sección: ')+q.target.name;return}if(p<q.last-.2||p>q.last+1){sections101Queue=null;sections101Status.textContent='Salto cancelado por cambio de posición';return}q.last=p;
-        if(musical116Grid()&&engine.playing&&q.end-p<=.15&&q.end-p>=.025){try{engine.schedule117(q.target.start,q.end,available());q.scheduled117=true;return}catch(e){sections101Queue=null;sections101Status.textContent=e.message;return}}if(musical116Grid()&&p>=q.end){sections101Queue=null;sections101Status.textContent='Salto omitido: sin margen de audio';return}if(p<q.end&&!(q.end>=engine.duration-.05&&p>=engine.duration-.05))return;
-        if(!engine.playing&&p<engine.duration-.05)return;
-        sections101Queue=null;sections101Busy=true;
-        try{await q.engine.seek(q.target.start);if(engine!==q.engine||String(song?.id)!==id)return;if(!engine.playing)await play();if(engine!==q.engine||String(song?.id)!==id)return;if(q.repeat){const end=musical117End(q.target.end,q.target.start,engine.position);if(Number.isFinite(end))sections101Queue={...q,end,last:engine.position};}paint();sections101Status.textContent=(q.repeat?'Repetición: ':'Sección: ')+q.target.name}catch(e){sections101Status.textContent=e.message}finally{sections101Busy=false}
-    },30);
+    setInterval(()=>{sections101Bar.hidden=compactTransport990.hidden;sections101Queue=null;const id=String(song?.id||'');if(id!==sections101Last){sections101Last=id;sections101Status.textContent=''}},120);
 
     const sections103Cloud=document.createElement('button');sections103Cloud.type='button';sections103Cloud.textContent='Sincronizar secciones';sections101Bar.insertBefore(sections103Cloud,sections101Status);
     let sections103Seen='',sections103Busy=false;
@@ -649,7 +630,7 @@
                 const name=sections102Alias(b.textContent),i=counts.get(name)||0;counts.set(name,i+1);
                 const target=list.filter(s=>sections102Alias(s.name)===name)[i];
                 if(!target)continue;
-                const classes=[];if(target===current)classes.push('selah110-current');if(target===next&&!(q?.repeat&&target===current))classes.push('selah110-next');if(q?.repeat&&target===next)classes.push('selah111-loop');
+                const classes=[];if(target===current)classes.push('selah110-current');
                 if(!classes.length)continue;
                 wanted.set(b,classes);const line=document.getElementById(b.getAttribute('aria-controls'));if(line)wanted.set(line,classes);
             }
