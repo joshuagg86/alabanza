@@ -1,0 +1,17 @@
+name: SELAH v2 model tests
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/selah-music-v2]
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test v2/model.test.js
