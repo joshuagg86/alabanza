@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed(){return request.auth != null;}
+  function membership(c){return get(/databases/$(database)/documents/selahChurches/$(c)/members/$(request.auth.uid));}
+  function active(c){return signed() && membership(c).data.status == 'active';}
+  function owner(c){return active(c) && membership(c).data.role == 'owner';}
+  function editor(c){return active(c) && membership(c).data.role in ['owner','editor'];}
+  match /selahChurches/{c} {
+   allow read: if active(c);
+   allow write: if false;
+   match /members/{uid} {
+    allow read: if active(c);
+    // Provisioning and role changes require a trusted server, not client writes.
+    allow write: if false;
+   }
+   match /songs/{id} { allow read: if active(c); allow create,update,delete: if editor(c); }
+   match /services/{id} { allow read: if active(c); allow create,update,delete: if editor(c); }
+   match /settings/{id} { allow read: if active(c); allow write: if owner(c); }
+   match /instrumentChords/{id} { allow read: if active(c); allow write: if editor(c); }
+   match /personal/{uid}/{collection}/{id} {
+    allow read,write: if active(c) && request.auth.uid == uid && collection in ['notes','chords','preferences','mixes'];
+   }
+   match /audioMetadata/{id} { allow read: if active(c); allow write: if editor(c); }
+  }
+  match /selahUsers/{uid}/memberships/{c} {
+   allow read: if signed() && request.auth.uid == uid;
+   allow write: if false;
+  }
+ }
+}
