@@ -1,0 +1,3 @@
+# Firebase lab — local only
+
+From staging: `npm install`, then `npm run lab:emulators`. In a separate terminal in staging: `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 npm run lab:seed`. Serve staging via `python3 -m http.server 8000 --bind 127.0.0.1`. Open http://127.0.0.1:8000/firebase-lab.html in two separate browser profiles. Log in as owner/editor; change Sunday list and verify other profile receives it. Disable Firestore network, edit, reconnect, and verify pending operation. Switch to musician; editing must be disabled. Logout and verify data clears. No real credentials. This is a small integration lab, not the full Music UI. Browser end-to-end tests still required. Never deploy demo rules over existing Alabanza rules.
