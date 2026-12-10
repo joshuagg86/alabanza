@@ -31,7 +31,7 @@ export class ChurchSync {
    },fail));
   }
  }
- async write(collection,docId,data,expectedRevision){
+ async write(collection,docId,data,expectedRevision,opId=null){
   if(!this.member||this.auth.currentUser?.uid!==this.uid)throw Error('Sin sesión autorizada');
   const personal=privateCollections.has(collection);
   if(!personal&&!shared.has(collection))throw Error('Colección inválida');
@@ -42,8 +42,9 @@ export class ChurchSync {
   return this.db.runTransaction(async tx=>{
    if(gen!==this.generation||this.auth.currentUser?.uid!==uid)throw Error('Sesión cambió');
    const current=await tx.get(ref),rev=current.exists?(current.data().revision||0):0;
+   if(opId&&current.exists&&current.data().lastOperationId===opId)return rev;
    if(rev!==expectedRevision)throw Error('Conflicto de versión: vuelve a cargar antes de guardar');
-   tx.set(ref,{...data,revision:rev+1});
+   tx.set(ref,{...data,revision:rev+1,lastOperationId:opId});
    return rev+1;
   });
  }
