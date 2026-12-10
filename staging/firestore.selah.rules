@@ -15,6 +15,7 @@ service cloud.firestore {
     allow write: if false;
    }
    match /songs/{id} { allow read: if active(c); allow create,update,delete: if editor(c); }
+   match /playlists/{id} { allow read: if active(c); allow create,update,delete: if editor(c); }
    match /services/{id} { allow read: if active(c); allow create,update,delete: if editor(c); }
    match /settings/{id} { allow read: if active(c); allow write: if owner(c); }
    match /instrumentChords/{id} { allow read: if active(c); allow write: if editor(c); }
