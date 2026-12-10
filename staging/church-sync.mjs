@@ -1,5 +1,5 @@
 // Staging only: injected Firestore compat instance; never initialize production here.
-const shared = new Set(['songs','services','settings','instrumentChords','audioMetadata']);
+const shared = new Set(['songs','services','playlists','settings','instrumentChords','audioMetadata']);
 const privateCollections = new Set(['notes','chords','preferences','mixes']);
 const roles = new Set(['owner','editor','musician']);
 const id = v => { if(typeof v!=='string'||!v||v.includes('/')||v==='.'||v==='..') throw Error('Identificador inválido'); return v; };
@@ -23,8 +23,8 @@ export class ChurchSync {
    if(!m.exists||m.data().status!=='active'||!roles.has(m.data().role)){this.stop();return;}
    this.member=m.data();this.onState({status:m.metadata.fromCache?'offline':'connected',role:this.member.role,church,uid});
   },fail));
-  for(const name of [...shared,...privateCollections]){
-   const path=shared.has(name)?'selahChurches/'+church+'/'+name:'selahChurches/'+church+'/personal/'+uid+'/'+name;
+  for(const name of ['members',...shared,...privateCollections]){
+   const path=(name==='members'||shared.has(name))?'selahChurches/'+church+'/'+name:'selahChurches/'+church+'/personal/'+uid+'/'+name;
    this.subs.push(this.db.collection(path).onSnapshot({includeMetadataChanges:true},snapshot=>{
     if(!valid())return;
     this.onData({church,uid,collection:name,documents:snapshot.docs.map(d=>({id:d.id,data:d.data()})),pending:snapshot.metadata.hasPendingWrites,fromCache:snapshot.metadata.fromCache});
