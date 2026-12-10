@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test:unit": "node church-sync.test.mjs && node church-session.test.mjs && node offline-outbox.test.mjs && node migration-plan.test.mjs",
-    "test:rules": "firebase emulators:exec --project demo-selah --config firebase.json --only firestore \"node firestore-rules.test.mjs\"",
+    "test:rules": "firebase emulators:exec --project demo-selah --config firebase.json --only firestore \"node firestore-rules.test.mjs && node firestore-merged.test.mjs\"",
     "test": "npm run test:unit && npm run test:rules && npm run test:sync",
     "lab:seed": "node seed-church-lab.mjs",
     "lab:emulators": "firebase emulators:start --project demo-selah --config firebase.json --only auth,firestore",
