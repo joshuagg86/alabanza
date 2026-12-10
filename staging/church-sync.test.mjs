@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {ChurchSync} from './church-sync.mjs';
+export async function runTests(Sync=ChurchSync,check=assert){
+ const docs=new Map(),listeners=new Map(),writes=[],events=[];
+ const auth={currentUser:{uid:'u'}};
+ const snapshot=(data)=>({exists:!!data,data:()=>data,metadata:{fromCache:false}});
+ const ref=path=>({path,get:async()=>snapshot(docs.get(path)),onSnapshot:(_,cb)=>{listeners.set(path,cb);return ()=>listeners.delete(path);}});
+ const db={doc:ref,collection:ref,runTransaction:async fn=>fn({get:async r=>snapshot(docs.get(r.path)),set:(r,v)=>{docs.set(r.path,v);writes.push(r.path);}})};
+ const membership='selahChurches/a/members/u';
+ docs.set(membership,{role:'editor',status:'active'});
+ const sync=new Sync({db,auth,onData:e=>events.push(e)});
+ await sync.connect('a');
+ check.equal(listeners.has('selahChurches/a/playlists'),true);
+ check.equal(listeners.has('selahChurches/a/members'),true);
+ check.equal(listeners.has('selahChurches/a/personal/u/notes'),true);
+ const emit=()=>listeners.get('selahChurches/a/playlists')({docs:[{id:'sunday',data:()=>({entries:[]})}],metadata:{hasPendingWrites:false,fromCache:false}});
+ emit();check.equal(events.at(-1).collection,'playlists');
+ check.equal(await sync.write('playlists','sunday',{entries:[]},0),1);
+ await check.rejects(sync.write('playlists','sunday',{entries:[]},0));
+ await check.rejects(sync.write('members','u',{role:'owner'},0));
+ await check.rejects(sync.write('settings','church',{},0));
+ listeners.get(membership)(snapshot({role:'musician',status:'active'}));
+ await check.rejects(sync.write('playlists','sunday',{},1));
+ await sync.write('notes','note',{},0);
+ check.equal(writes.at(-1),'selahChurches/a/personal/u/notes/note');
+ listeners.get(membership)(snapshot({role:'musician',status:'revoked'}));
+ check.equal(listeners.size,0);
+ await check.rejects(sync.write('notes','note',{},1));
+ await check.rejects(sync.connect('b'));
+ check.equal(listeners.size,0);
+ return 'PASS: playlists, member directory, version conflicts, musician restrictions, private path, revocation and foreign church';
+}
+if(typeof process!=='undefined'&&process.argv[1]?.endsWith('church-sync.test.mjs'))console.log(await runTests());
