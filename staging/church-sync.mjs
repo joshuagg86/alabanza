@@ -11,7 +11,7 @@ export class ChurchSync {
  async connect(churchId){
   this.stop();const gen=this.generation,uid=id(this.auth.currentUser?.uid),church=id(churchId);
   const ref=this.db.doc('selahChurches/'+church+'/members/'+uid);
-  this.onState({status:'verifying'});
+  this.onState({status:'verifying',church,uid});
   const snap=await ref.get({source:'server'});
   if(gen!==this.generation||this.auth.currentUser?.uid!==uid)return;
   if(!snap.exists||snap.data().status!=='active'||!roles.has(snap.data().role))throw Error('Membresía no autorizada');
